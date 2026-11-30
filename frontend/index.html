@@ -4,6 +4,72 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Multi-Agent Orchestra</title>
+    <!-- Google Fonts: Inter & Material Symbols Outlined for Stitch UI -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "background": "#121318",
+              "surface": "#121318",
+              "surface-container-lowest": "#0d0e13",
+              "surface-container-low": "#1a1b20",
+              "surface-container": "#1e1f25",
+              "surface-container-high": "#292a2f",
+              "surface-container-highest": "#34343a",
+              "surface-bright": "#38393f",
+              "surface-tint": "#c7bfff",
+              "surface-variant": "#34343a",
+              "primary": "#c7bfff",
+              "primary-container": "#8e7fff",
+              "on-primary": "#2a009f",
+              "on-primary-container": "#24008c",
+              "secondary": "#5cdda3",
+              "secondary-container": "#00a571",
+              "on-secondary": "#003824",
+              "tertiary": "#a6c8ff",
+              "tertiary-container": "#5e92da",
+              "on-surface": "#e3e1e9",
+              "on-surface-variant": "#c8c4d6",
+              "outline": "#928e9f",
+              "outline-variant": "#474554",
+              "error": "#ffb4ab",
+              "error-container": "#93000a",
+              "on-error": "#690005",
+              "on-error-container": "#ffdad6"
+            },
+            borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" },
+            spacing: {
+              "space-2xs": "0.25rem",
+              "space-xs": "0.5rem",
+              "space-sm": "0.75rem",
+              "space-md": "1rem",
+              "space-lg": "1.5rem",
+              "space-xl": "2rem",
+              "space-2xl": "3rem"
+            },
+            fontFamily: {
+              "headline-lg": ["Inter", "sans-serif"],
+              "headline-md": ["Inter", "sans-serif"],
+              "headline-sm": ["Inter", "sans-serif"],
+              "section-title": ["Inter", "sans-serif"],
+              "body-default": ["Inter", "sans-serif"],
+              "body-sm": ["Inter", "sans-serif"],
+              "label-default": ["Inter", "sans-serif"],
+              "label-muted": ["Inter", "sans-serif"],
+              "code-default": ["JetBrains Mono", "monospace"],
+              "code-compact": ["JetBrains Mono", "monospace"]
+            }
+          }
+        }
+      };
+    </script>
   </head>
   <body>
     <div id="root"></div>

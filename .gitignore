@@ -39,11 +39,25 @@ frontend/dist-ssr/
 backend/.env
 backend/.env.*
 !backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Uploaded Files & Temporary Storage
 backend/uploads/*
 !backend/uploads/.gitkeep
+backend/data/
 *.log
+.pytest_cache/
+tmp/
+tmp_test.py
+extract_stitch.py
+stitch_assets/
+frontend/stitch_designs/
 
 # IDE & Editor files
 .vscode/

@@ -1,142 +1,370 @@
-import React, { useEffect, useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { Login } from "./components/auth/Login";
+import { SignUp } from "./components/auth/SignUp";
+import { EmailVerification } from "./components/auth/EmailVerification";
+import { ForgotPassword } from "./components/auth/ForgotPassword";
+import { ResetPassword } from "./components/auth/ResetPassword";
+import { Sidebar, NavTab } from "./components/workspace/Sidebar";
+import { TopHeader } from "./components/workspace/TopHeader";
+import { WorkspaceHome } from "./components/workspace/WorkspaceHome";
+import { ActiveTaskView } from "./components/workspace/ActiveTaskView";
+import { CompletedTaskView } from "./components/workspace/CompletedTaskView";
+import { FailedTaskView } from "./components/workspace/FailedTaskView";
+import { TasksListView } from "./components/workspace/TasksListView";
+import { ConversationsView } from "./components/workspace/ConversationsView";
+import { SettingsView } from "./components/workspace/SettingsView";
+import { GlobalSearchModal } from "./components/workspace/GlobalSearchModal";
 import {
-  fetchLiveness,
-  fetchReadiness,
-  HealthResult,
-  LivenessResponse,
-  ReadinessResponse,
-} from "./services/api";
+  fetchTask,
+  fetchRecentConversations,
+  renameConversation,
+  deleteConversation,
+  TaskRecord,
+  ConversationRecord,
+} from "./services/tasksApi";
 import "./App.css";
 
-export const App: React.FC = () => {
-  const [liveness, setLiveness] = useState<HealthResult<LivenessResponse> | null>(null);
-  const [readiness, setReadiness] = useState<HealthResult<ReadinessResponse> | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [lastChecked, setLastChecked] = useState<string>("");
+type AuthView = "login" | "signup" | "email_verification" | "forgot_password" | "reset_password";
+type TaskScreen = "home" | "active" | "completed" | "failed";
 
-  const checkHealth = async () => {
-    setLoading(true);
-    const [liveRes, readyRes] = await Promise.all([
-      fetchLiveness(),
-      fetchReadiness(),
-    ]);
-    setLiveness(liveRes);
-    setReadiness(readyRes);
-    setLastChecked(new Date().toLocaleTimeString());
-    setLoading(false);
-  };
+const TAB_STORAGE_KEY = "mao_active_tab";
+const CONV_STORAGE_KEY = "mao_active_conv_id";
 
-  useEffect(() => {
-    checkHealth();
+function getInitialAuthView(): AuthView {
+  const path = window.location.pathname.toLowerCase();
+  if (path.includes("reset-password")) return "reset_password";
+  return "login";
+}
+
+const WorkspaceApp: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<NavTab>(() => {
+    const saved = sessionStorage.getItem(TAB_STORAGE_KEY) as NavTab | null;
+    return saved && ["workspace", "tasks", "conversations", "settings"].includes(saved)
+      ? saved
+      : "workspace";
+  });
+  const [taskScreen, setTaskScreen] = useState<TaskScreen>("home");
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const [selectedTask, setSelectedTask] = useState<TaskRecord | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Persistent Conversations State
+  const [conversations, setConversations] = useState<ConversationRecord[]>([]);
+  const [loadingConversations, setLoadingConversations] = useState(true);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(() =>
+    sessionStorage.getItem(CONV_STORAGE_KEY)
+  );
+
+  const loadConversations = useCallback(async () => {
+    try {
+      const list = await fetchRecentConversations(50);
+      setConversations(list);
+    } finally {
+      setLoadingConversations(false);
+    }
   }, []);
 
+  useEffect(() => {
+    loadConversations();
+  }, [loadConversations]);
+
+  useEffect(() => {
+    sessionStorage.setItem(TAB_STORAGE_KEY, activeTab);
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (activeConversationId) {
+      sessionStorage.setItem(CONV_STORAGE_KEY, activeConversationId);
+    } else {
+      sessionStorage.removeItem(CONV_STORAGE_KEY);
+    }
+  }, [activeConversationId]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const handleNewTask = () => {
+    setActiveTab("workspace");
+    setTaskScreen("home");
+    setActiveTaskId(null);
+    setSelectedTask(null);
+    setActiveConversationId(null); // clear any existing conversation context
+  };
+
+  const handleTaskDispatched = (taskId: string) => {
+    setActiveTaskId(taskId);
+    setTaskScreen("active");
+    setActiveTab("workspace");
+    // fetch task to get its conversation_id and store it
+    fetchTask(taskId).then((t) => {
+      if (t?.conversation_id) {
+        setActiveConversationId(t.conversation_id);
+        loadConversations();
+      }
+    }).catch((err) => {
+      console.error("Failed to fetch task after dispatch:", err);
+      loadConversations();
+    });
+  };
+
+  const handleTaskCompleted = (task: TaskRecord) => {
+    setSelectedTask(task);
+    setTaskScreen("completed");
+    setActiveConversationId(task.conversation_id);
+    loadConversations();
+  };
+
+  const handleTaskFailed = (task: TaskRecord) => {
+    setSelectedTask(task);
+    setTaskScreen("failed");
+    loadConversations();
+  };
+
+  const handleSelectTask = async (taskId: string) => {
+    try {
+      const task = await fetchTask(taskId);
+      setSelectedTask(task);
+      setActiveTaskId(taskId);
+      setActiveConversationId(task.conversation_id);
+      if (task.status === "completed") {
+        setTaskScreen("completed");
+      } else if (task.status === "failed") {
+        setTaskScreen("failed");
+      } else {
+        setTaskScreen("active");
+      }
+      setActiveTab("workspace");
+    } catch (err) {
+      console.error("Failed to select task:", err);
+    }
+  };
+
+  const handleSelectConversation = (convId: string) => {
+    setActiveConversationId(convId);
+    setActiveTab("conversations");
+  };
+
+  const handleRenameConversation = async (id: string, title: string) => {
+    try {
+      await renameConversation(id, title);
+      loadConversations();
+    } catch (err) {
+      console.error("Rename failed:", err);
+    }
+  };
+
+  const handleDeleteConversation = async (id: string) => {
+    try {
+      await deleteConversation(id);
+      if (activeConversationId === id) {
+        setActiveConversationId(null);
+      }
+      loadConversations();
+    } catch (err) {
+      console.error("Delete failed:", err);
+    }
+  };
+
+  let breadcrumbTitle = "Overview";
+  if (activeTab === "workspace") {
+    if (taskScreen === "active") breadcrumbTitle = "Active Run";
+    else if (taskScreen === "completed") breadcrumbTitle = "Completed Result";
+    else if (taskScreen === "failed") breadcrumbTitle = "Task Interrupted";
+  } else if (activeTab === "tasks") {
+    breadcrumbTitle = "Tasks";
+  } else if (activeTab === "conversations") {
+    breadcrumbTitle = "Conversations";
+  } else if (activeTab === "settings") {
+    breadcrumbTitle = "Settings";
+  }
+
   return (
-    <div className="container">
-      <header className="header">
-        <div className="badge">Milestone 1 — Slice 1.1</div>
-        <h1>Multi-Agent Orchestra</h1>
-        <p className="subtitle">
-          Walking Skeleton: Frontend &harr; FastAPI &harr; MongoDB Health Probes
-        </p>
-      </header>
+    <div className="min-h-screen bg-background text-on-surface flex">
+      <Sidebar
+        currentTab={activeTab}
+        onSelectTab={(tab) => {
+          setActiveTab(tab);
+          if (tab === "workspace" && taskScreen !== "home") {
+            setTaskScreen("home");
+          }
+        }}
+        onNewTask={handleNewTask}
+        conversations={conversations}
+        activeConversationId={activeConversationId}
+        onSelectConversation={handleSelectConversation}
+        onRenameConversation={handleRenameConversation}
+        onDeleteConversation={handleDeleteConversation}
+        loadingConversations={loadingConversations}
+        isOpenMobile={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+      />
 
-      <div className="actions">
-        <button className="refresh-btn" onClick={checkHealth} disabled={loading}>
-          {loading ? "Probing Endpoints..." : "Ping Health Endpoints"}
-        </button>
-        {lastChecked && (
-          <span className="timestamp">Last probed: {lastChecked}</span>
-        )}
+      <div className="md:pl-[250px] min-h-screen flex flex-col flex-1 bg-background w-full">
+        <TopHeader
+          breadcrumbTitle={breadcrumbTitle}
+          onOpenSearch={() => setSearchOpen(true)}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+        />
+
+        <main className="w-full pt-14 bg-background flex-1 flex flex-col">
+          {activeTab === "workspace" && (
+            <>
+              {taskScreen === "home" && (
+                <WorkspaceHome
+                  onTaskDispatched={handleTaskDispatched}
+                  onSelectTask={handleSelectTask}
+                  onViewAllTasks={() => setActiveTab("tasks")}
+                  activeConversationId={activeConversationId}
+                />
+              )}
+              {taskScreen === "active" && activeTaskId && (
+                <ActiveTaskView
+                  taskId={activeTaskId}
+                  onTaskCompleted={handleTaskCompleted}
+                  onTaskFailed={handleTaskFailed}
+                  onBackToWorkspace={handleNewTask}
+                />
+              )}
+              {taskScreen === "completed" && selectedTask && (
+                <CompletedTaskView
+                  task={selectedTask}
+                  onFollowUpDispatched={handleTaskDispatched}
+                  onNewTask={handleNewTask}
+                  onBackToWorkspace={handleNewTask}
+                />
+              )}
+              {taskScreen === "failed" && selectedTask && (
+                <FailedTaskView
+                  task={selectedTask}
+                  onRetryDispatched={handleTaskDispatched}
+                  onNewTask={handleNewTask}
+                  onBackToWorkspace={handleNewTask}
+                />
+              )}
+            </>
+          )}
+
+          {activeTab === "tasks" && (
+            <TasksListView onSelectTask={handleSelectTask} onNewTask={handleNewTask} />
+          )}
+
+          {activeTab === "conversations" && (
+            <ConversationsView
+              conversations={conversations}
+              selectedId={activeConversationId}
+              onSelectId={setActiveConversationId}
+              onConversationsChanged={loadConversations}
+            />
+          )}
+
+          {activeTab === "settings" && <SettingsView />}
+        </main>
       </div>
 
-      <div className="grid">
-        {/* Card 1: Backend Liveness */}
-        <div className="card">
-          <div className="card-header">
-            <div>
-              <h2>Backend Liveness</h2>
-              <span className="endpoint-tag">GET /health</span>
-            </div>
-            {liveness && (
-              <span
-                className={`status-pill ${
-                  liveness.statusCode === 200 ? "status-ok" : "status-fail"
-                }`}
-              >
-                {liveness.statusCode
-                  ? `${liveness.statusCode} ${liveness.statusText}`
-                  : "Offline"}
-              </span>
-            )}
-          </div>
-          <p className="card-desc">
-            Verifies that the FastAPI application is alive and responding to HTTP
-            requests. Does not depend on external services.
-          </p>
-
-          <div className="meta-row">
-            <span>Latency:</span>
-            <strong>{liveness ? `${liveness.latencyMs} ms` : "—"}</strong>
-          </div>
-
-          <div className="code-block">
-            <span className="code-label">Raw Backend Response:</span>
-            <pre>
-              {liveness ? liveness.rawJson : "Waiting for response..."}
-            </pre>
-          </div>
-        </div>
-
-        {/* Card 2: MongoDB Readiness */}
-        <div className="card">
-          <div className="card-header">
-            <div>
-              <h2>MongoDB Readiness</h2>
-              <span className="endpoint-tag">GET /health/ready</span>
-            </div>
-            {readiness && (
-              <span
-                className={`status-pill ${
-                  readiness.statusCode === 200 ? "status-ok" : "status-warn"
-                }`}
-              >
-                {readiness.statusCode
-                  ? `${readiness.statusCode} ${readiness.statusText}`
-                  : "Unreachable"}
-              </span>
-            )}
-          </div>
-          <p className="card-desc">
-            Executes a real <code>ping</code> command against MongoDB via the
-            official <code>AsyncMongoClient</code>. Returns 200 when ready, or
-            503 when disconnected.
-          </p>
-
-          <div className="meta-row">
-            <span>Latency:</span>
-            <strong>{readiness ? `${readiness.latencyMs} ms` : "—"}</strong>
-          </div>
-
-          <div className="code-block">
-            <span className="code-label">Raw Database Probe Response:</span>
-            <pre>
-              {readiness ? readiness.rawJson : "Waiting for response..."}
-            </pre>
-          </div>
-        </div>
-      </div>
-
-      <footer className="footer">
-        <h3>Architecture Note for Beginners</h3>
-        <p>
-          <strong>Liveness</strong> checks if your backend server process is alive.
-          <strong> Readiness</strong> checks if your database is ready to store
-          conversations and tasks. Keeping these separate ensures that if MongoDB
-          is temporarily restarting, FastAPI still reports its status cleanly
-          instead of crashing.
-        </p>
-      </footer>
+      <GlobalSearchModal
+        isOpen={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onSelectTask={handleSelectTask}
+        onSelectConversation={() => setActiveTab("conversations")}
+      />
     </div>
+  );
+};
+
+const AppContent: React.FC = () => {
+  const { user, isLoading } = useAuth();
+  const [currentView, setCurrentView] = useState<AuthView>(getInitialAuthView);
+  const [verificationEmail, setVerificationEmail] = useState<string>("");
+
+  if (isLoading) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          backgroundColor: "#101116",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          color: "#F4F4F5",
+          fontFamily: "'Inter', sans-serif",
+          gap: "12px",
+        }}
+      >
+        <span
+          className="material-symbols-outlined auth-spin"
+          style={{ fontSize: "36px", color: "#7969EF" }}
+        >
+          progress_activity
+        </span>
+        <div style={{ fontSize: "14px", color: "#A1A1AA" }}>
+          Connecting to Multi-Agent Orchestra...
+        </div>
+      </div>
+    );
+  }
+
+  if (user) {
+    return <WorkspaceApp />;
+  }
+
+  switch (currentView) {
+    case "signup":
+      return (
+        <SignUp
+          onNavigateToLogin={() => setCurrentView("login")}
+          onNavigateToVerification={(email) => {
+            setVerificationEmail(email);
+            setCurrentView("email_verification");
+          }}
+        />
+      );
+
+    case "email_verification":
+      return (
+        <EmailVerification
+          email={verificationEmail}
+          onNavigateToLogin={() => setCurrentView("login")}
+        />
+      );
+
+    case "forgot_password":
+      return <ForgotPassword onNavigateToLogin={() => setCurrentView("login")} />;
+
+    case "reset_password":
+      return <ResetPassword onNavigateToLogin={() => setCurrentView("login")} />;
+
+    case "login":
+    default:
+      return (
+        <Login
+          onNavigateToSignUp={() => setCurrentView("signup")}
+          onNavigateToForgotPassword={() => setCurrentView("forgot_password")}
+          onNavigateToVerification={(email) => {
+            setVerificationEmail(email);
+            setCurrentView("email_verification");
+          }}
+          onLoginSuccess={() => {}}
+        />
+      );
+  }
+};
+
+export const App: React.FC = () => {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 };
 

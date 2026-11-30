@@ -17,22 +17,22 @@ Status: Approved Vertical-Slice Development Plan | Version 1.1
 - [x] Verify frontend-to-backend connectivity via `/health` and `/health/ready` endpoints.
 
 ### Slice 1.2: Provider Abstraction & Google Gemini Integration
-- [ ] Define abstract base class `ModelProvider` in `backend/app/providers/base.py` (`generate`, `health_check`).
-- [ ] Implement `GeminiProvider` using the official `google-genai` SDK in `backend/app/providers/gemini.py`.
-- [ ] Implement a provider factory to instantiate the configured provider (`DEFAULT_MODEL_PROVIDER=gemini`).
-- [ ] Add unit test verifying Gemini provider handles credentials safely, parses inputs, and handles error responses.
+- [x] Define abstract base class `ModelProvider` in `backend/app/providers/base.py` (`generate`, `health_check`, `test_connection`).
+- [x] Implement `GeminiProvider` using the official `google-genai` SDK in `backend/app/providers/gemini.py`.
+- [x] Implement a provider factory to instantiate the configured provider (`DEFAULT_MODEL_PROVIDER=gemini`).
+- [x] Add unit test verifying Gemini provider handles credentials safely, parses inputs, and handles error responses.
 
 ### Slice 1.3: Background Task Runner & LangGraph Orchestration
-- [ ] Define Pydantic domain schemas in `backend/app/schemas/` (`Conversation`, `Task`, `ExecutionEvent`, `Message`).
-- [ ] Implement MongoDB repositories for inserting and querying conversations, tasks, messages, and events.
-- [ ] Build the core LangGraph state machine in `backend/app/orchestration/`:
+- [x] Define Pydantic domain schemas in `backend/app/schemas/` (`Conversation`, `Task`, `ExecutionEvent`, `Message`, `PlannerOutput`).
+- [x] Implement MongoDB repositories for inserting and querying conversations, tasks, messages, and events.
+- [x] Build the core LangGraph state machine in `backend/app/orchestration/`:
   - `intake_node`: Validates goal input and sets task state.
   - `planner_node`: Classifies task intent and structures prompt.
   - `execution_node`: Calls `ModelProvider.generate`.
   - `verification_node`: Evaluates model output for quality and invariants.
   - `persist_node`: Saves assistant message and marks task `completed`.
-- [ ] Integrate FastAPI `BackgroundTasks` in `POST /api/v1/tasks` to dispatch the LangGraph workflow asynchronously without blocking HTTP requests.
-- [ ] Implement startup reconciliation routine to mark orphaned `running` tasks as `failed` on server restart.
+- [x] Integrate FastAPI `BackgroundTasks` in `POST /api/v1/tasks` to dispatch the LangGraph workflow asynchronously without blocking HTTP requests.
+- [x] Implement startup reconciliation routine to mark orphaned `running` tasks as `failed` on server restart.
 
 ### Slice 1.4: Real-time Event Streaming (SSE) & React UI Workspace
 - [ ] Implement SSE endpoint `GET /api/v1/tasks/{id}/stream` yielding formatted `execution_event` payloads.
