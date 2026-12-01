@@ -190,9 +190,14 @@ async def run_tests():
 
     with patch("app.providers.gemini.GeminiProvider.generate", mock_generate), \
          patch.object(mongo_manager, "get_database", return_value=db), \
-         patch.object(mongo_manager, "client", new=True):  # truthy so get_database doesn't raise
+         patch.object(mongo_manager, "client", new=True), \
+         patch("app.api.deps.verify_firebase_token", return_value={"uid": "test-user-1", "email": "test@example.com", "email_verified": True}):
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=transport,
+            base_url="http://test",
+            headers={"Authorization": "Bearer test-token"},
+        ) as client:
 
             # ------------------------------------------------------------------
             # Test 1: First message — no conversation_id

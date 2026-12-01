@@ -1,111 +1,94 @@
-"""FastAPI dependency injection utilities for authentication, sessions, and database access."""
-from datetime import datetime, timezone
+"""FastAPI dependency injection utilities for Firebase ID-token authentication."""
 import logging
 from typing import Optional
-from fastapi import Depends, HTTPException, Request, Response, status
+from fastapi import HTTPException, Request, status
 
-from app.core.config import settings
-from app.core.security import hash_token
-from app.db.mongodb import mongo_manager
-from app.db.repositories.sessions import SessionRepository
-from app.db.repositories.users import UserRepository
+from app.core.firebase_admin import (
+    FirebaseConfigError,
+    FirebaseServiceError,
+    verify_firebase_token,
+)
 
 logger = logging.getLogger(__name__)
 
 
-def set_session_cookie(response: Response, raw_session_token: str) -> None:
-    """Sets a secure, HTTP-only session cookie on the response."""
-    response.set_cookie(
-        key=settings.SESSION_COOKIE_NAME,
-        value=raw_session_token,
-        max_age=settings.SESSION_MAX_AGE_SECONDS,
-        httponly=True,
-        samesite=settings.SESSION_COOKIE_SAMESITE,
-        secure=settings.SESSION_COOKIE_SECURE,
-        path="/",
-    )
+def _extract_bearer_token(request: Request) -> Optional[str]:
+    """Extracts the Bearer token from the Authorization header if present."""
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header:
+        return None
+    parts = auth_header.split(" ", 1)
+    if len(parts) != 2 or parts[0].lower() != "bearer" or not parts[1].strip():
+        return None
+    return parts[1].strip()
 
 
-def delete_session_cookie(response: Response) -> None:
-    """Clears the session cookie on logout or session invalidation."""
-    response.delete_cookie(
-        key=settings.SESSION_COOKIE_NAME,
-        path="/",
-        samesite=settings.SESSION_COOKIE_SAMESITE,
-        httponly=True,
-        secure=settings.SESSION_COOKIE_SECURE,
-    )
+def _user_from_decoded_token(decoded: dict) -> dict:
+    """Maps a verified Firebase ID token payload to the internal user dict."""
+    uid = decoded["uid"]
+    return {
+        "_id": uid,
+        "uid": uid,
+        "email": decoded.get("email", ""),
+        "is_email_verified": bool(decoded.get("email_verified", False)),
+    }
 
 
 async def get_optional_current_user(request: Request) -> Optional[dict]:
     """
-    Extracts the authenticated user from the HTTP-only session cookie if present and valid.
-    Returns None if unauthenticated without raising an exception.
+    Extracts and verifies the Firebase ID token if an Authorization Bearer header
+    is present. Returns None if no token is provided or verification fails.
     """
-    raw_token = request.cookies.get(settings.SESSION_COOKIE_NAME)
-    if not raw_token:
+    token = _extract_bearer_token(request)
+    if not token:
         return None
-
     try:
-        db = mongo_manager.get_database()
+        decoded = verify_firebase_token(token)
+        if not decoded.get("email_verified", False):
+            return None
+        return _user_from_decoded_token(decoded)
     except Exception:
         return None
-
-    session_repo = SessionRepository(db)
-    user_repo = UserRepository(db)
-
-    token_hash = hash_token(raw_token)
-    session = await session_repo.get_session(token_hash)
-    if not session:
-        return None
-
-    # Asynchronously touch session to update last_accessed_at
-    await session_repo.touch_session(token_hash)
-
-    user = await user_repo.get_by_id(session["user_id"])
-    return user
 
 
 async def get_current_user(request: Request) -> dict:
     """
     FastAPI dependency guarding protected endpoints.
-    Enforces that a valid, active server-side session exists and resolves the user record.
-    Raises 401 Unauthorized if unauthenticated or session has expired.
+    Requires a valid, non-expired, non-revoked Firebase ID token with a verified
+    email address in `Authorization: Bearer <token>`.
     """
-    raw_token = request.cookies.get(settings.SESSION_COOKIE_NAME)
-    if not raw_token:
+    token = _extract_bearer_token(request)
+    if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required. Please sign in.",
+            detail="Authentication required. Provide a valid Bearer token.",
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     try:
-        db = mongo_manager.get_database()
-    except Exception as exc:
-        logger.error("Failed to acquire database connection: %s", exc)
+        decoded = verify_firebase_token(token)
+    except FirebaseConfigError:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Database service temporarily unavailable.",
+            detail="Authentication service is not configured.",
         )
-
-    session_repo = SessionRepository(db)
-    user_repo = UserRepository(db)
-
-    token_hash = hash_token(raw_token)
-    session = await session_repo.get_session(token_hash)
-    if not session:
+    except FirebaseServiceError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service is temporarily unavailable.",
+        )
+    except Exception as exc:
+        logger.warning("Firebase ID token verification failed: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session has expired or is invalid. Please sign in again.",
+            detail="Invalid, expired, or revoked authentication token.",
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
-    await session_repo.touch_session(token_hash)
-
-    user = await user_repo.get_by_id(session["user_id"])
-    if not user:
+    if not decoded.get("email_verified", False):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Account no longer exists. Please register again.",
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Email address is not verified. Please verify your email and sign in again.",
         )
 
-    return user
+    return _user_from_decoded_token(decoded)

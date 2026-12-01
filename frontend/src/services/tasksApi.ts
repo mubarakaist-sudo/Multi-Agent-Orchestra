@@ -1,8 +1,19 @@
 /**
  * Task and Conversation API service using Vite proxy.
  */
+import { auth } from "./firebase";
 
 const BASE_URL = import.meta.env.VITE_BACKEND_URL || "";
+
+async function getAuthHeaders(extra?: Record<string, string>): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { ...(extra || {}) };
+  const user = auth.currentUser;
+  if (user) {
+    const token = await user.getIdToken();
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  return headers;
+}
 
 export interface TaskRecord {
   task_id: string;
@@ -17,6 +28,8 @@ export interface TaskRecord {
   error_message?: string | null;
   provider?: string | null;
   model?: string | null;
+  current_stage?: string | null;
+  stage_summary?: string | null;
 }
 
 export interface ConversationRecord {
@@ -38,9 +51,10 @@ export interface MessageRecord {
 }
 
 export async function submitTask(goal: string, conversationId?: string): Promise<TaskRecord> {
+  const headers = await getAuthHeaders({ "Content-Type": "application/json" });
   const res = await fetch(`${BASE_URL}/api/v1/tasks`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     credentials: "include",
     body: JSON.stringify({
       goal: goal.trim(),
@@ -57,7 +71,9 @@ export async function submitTask(goal: string, conversationId?: string): Promise
 }
 
 export async function fetchTask(taskId: string): Promise<TaskRecord> {
+  const headers = await getAuthHeaders();
   const res = await fetch(`${BASE_URL}/api/v1/tasks/${taskId}`, {
+    headers,
     credentials: "include",
   });
 
@@ -70,7 +86,9 @@ export async function fetchTask(taskId: string): Promise<TaskRecord> {
 
 export async function fetchRecentTasks(limit: number = 20): Promise<TaskRecord[]> {
   try {
+    const headers = await getAuthHeaders();
     const res = await fetch(`${BASE_URL}/api/v1/tasks?limit=${limit}`, {
+      headers,
       credentials: "include",
     });
     if (!res.ok) return [];
@@ -82,7 +100,9 @@ export async function fetchRecentTasks(limit: number = 20): Promise<TaskRecord[]
 
 export async function fetchRecentConversations(limit: number = 20): Promise<ConversationRecord[]> {
   try {
+    const headers = await getAuthHeaders();
     const res = await fetch(`${BASE_URL}/api/v1/conversations?limit=${limit}`, {
+      headers,
       credentials: "include",
     });
     if (!res.ok) return [];
@@ -94,7 +114,9 @@ export async function fetchRecentConversations(limit: number = 20): Promise<Conv
 
 export async function fetchConversationMessages(conversationId: string): Promise<MessageRecord[]> {
   try {
+    const headers = await getAuthHeaders();
     const res = await fetch(`${BASE_URL}/api/v1/conversations/${conversationId}/messages`, {
+      headers,
       credentials: "include",
     });
     if (!res.ok) return [];
@@ -105,9 +127,10 @@ export async function fetchConversationMessages(conversationId: string): Promise
 }
 
 export async function createConversation(title: string): Promise<ConversationRecord> {
+  const headers = await getAuthHeaders({ "Content-Type": "application/json" });
   const res = await fetch(`${BASE_URL}/api/v1/conversations`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     credentials: "include",
     body: JSON.stringify({ title: title.trim() }),
   });
@@ -118,9 +141,10 @@ export async function createConversation(title: string): Promise<ConversationRec
 }
 
 export async function renameConversation(id: string, title: string): Promise<ConversationRecord> {
+  const headers = await getAuthHeaders({ "Content-Type": "application/json" });
   const res = await fetch(`${BASE_URL}/api/v1/conversations/${id}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    headers,
     credentials: "include",
     body: JSON.stringify({ title: title.trim() }),
   });
@@ -131,8 +155,10 @@ export async function renameConversation(id: string, title: string): Promise<Con
 }
 
 export async function deleteConversation(id: string): Promise<void> {
+  const headers = await getAuthHeaders();
   const res = await fetch(`${BASE_URL}/api/v1/conversations/${id}`, {
     method: "DELETE",
+    headers,
     credentials: "include",
   });
   if (!res.ok) {

@@ -51,8 +51,16 @@ export const ActiveTaskView: React.FC<ActiveTaskViewProps> = ({
     };
   }, [taskId, onTaskCompleted, onTaskFailed]);
 
-  // Determine stage based on elapsed time or status
-  const currentStage = elapsedSeconds < 2 ? 1 : elapsedSeconds < 5 ? 2 : 3;
+  // Derive actual stage from persisted backend execution events / status
+  const stage = task?.current_stage;
+  const currentStage =
+    task?.status === "completed" || stage === "persist"
+      ? 3
+      : stage === "executor" || stage === "verifier"
+      ? 2
+      : stage === "intake" || stage === "planner"
+      ? 1
+      : 0;
 
   return (
     <div className="flex flex-col w-full pb-space-2xl">

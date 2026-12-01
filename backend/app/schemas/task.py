@@ -108,6 +108,8 @@ class TaskResponse(BaseModel):
     error_message: Optional[str] = None
     provider: Optional[str] = None
     model: Optional[str] = None
+    current_stage: Optional[str] = None
+    stage_summary: Optional[str] = None
 
 
 class ConversationCreate(BaseModel):

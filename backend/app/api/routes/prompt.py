@@ -1,7 +1,9 @@
 """API route endpoints for model provider health and prompt generation."""
 import logging
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
+
+from app.api.deps import get_current_user
 
 from app.providers.base import (
     ChatMessage,
@@ -35,7 +37,7 @@ async def provider_health():
     "/provider/test",
     summary="Opt-In Live Connection Test",
 )
-async def provider_test_connection():
+async def provider_test_connection(current_user: dict = Depends(get_current_user)):
     """
     Opt-in explicit network test verifying live connectivity and API key validity.
     Queries upstream model metadata.
@@ -61,7 +63,7 @@ async def provider_test_connection():
     response_model=PromptResponse,
     summary="Generate Model Completion",
 )
-async def generate_completion(request: PromptRequest):
+async def generate_completion(request: PromptRequest, current_user: dict = Depends(get_current_user)):
     """
     Generates a completion from the configured model provider.
     Separates system instructions from user dialogue and applies bounds and timeout guards.

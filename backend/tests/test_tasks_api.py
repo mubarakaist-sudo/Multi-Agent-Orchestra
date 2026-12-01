@@ -176,8 +176,17 @@ async def run_all_tasks_api_tests():
         while not server.started:
             await asyncio.sleep(0.1)
 
+        _auth_patch = patch(
+            "app.api.deps.verify_firebase_token",
+            return_value={"uid": "test-user-1", "email": "test@example.com", "email_verified": True},
+        )
+        _auth_patch.start()
         try:
-            async with httpx.AsyncClient(base_url="http://127.0.0.1:8003", timeout=15.0) as client:
+            async with httpx.AsyncClient(
+                base_url="http://127.0.0.1:8003",
+                timeout=15.0,
+                headers={"Authorization": "Bearer test-token"},
+            ) as client:
 
                 # -----------------------------------------------------------
                 # T-1: POST /api/v1/tasks valid goal -> 202 Accepted, status=queued

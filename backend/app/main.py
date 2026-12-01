@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import logging
+import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -45,13 +46,14 @@ async def lifespan(app: FastAPI):
         event_repo = ExecutionEventRepository(db)
         provider = provider_factory.get_provider()
 
-        # Reconcile orphaned running tasks from prior unexpected crash/restart
-        orphaned_count = await task_repo.mark_orphaned_running_tasks_failed()
-        if orphaned_count > 0:
-            logger.warning(
-                "Startup reconciliation: marked %d orphaned 'running' task(s) as failed with 'server_restart_interrupted'.",
-                orphaned_count,
-            )
+        # Reconcile orphaned running tasks from prior unexpected crash/restart (local/persistent only)
+        if os.getenv("VERCEL") != "1":
+            orphaned_count = await task_repo.mark_orphaned_running_tasks_failed()
+            if orphaned_count > 0:
+                logger.warning(
+                    "Startup reconciliation: marked %d orphaned 'running' task(s) as failed with 'server_restart_interrupted'.",
+                    orphaned_count,
+                )
 
         # Ensure authentication & session indexes
         user_repo = UserRepository(db)

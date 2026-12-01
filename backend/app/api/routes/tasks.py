@@ -6,7 +6,7 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 
-from app.api.deps import get_optional_current_user
+from app.api.deps import get_current_user
 
 from app.core.config import settings
 from app.db.mongodb import mongo_manager
@@ -59,7 +59,7 @@ async def create_task(
     request: Request,
     payload: TaskCreate,
     background_tasks: BackgroundTasks,
-    current_user: Optional[dict] = Depends(get_optional_current_user),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     Validates goal intake, creates a durable task in MongoDB, dispatches
@@ -79,15 +79,13 @@ async def create_task(
     msg_repo = MessageRepository(db)
     event_repo = ExecutionEventRepository(db)
     provider = provider_factory.get_provider()
-    user_id = current_user["_id"] if current_user else None
+    user_id = current_user["_id"]
 
     # 1. Resolve or create conversation
     conversation_id = payload.conversation_id
     if conversation_id:
         existing_conv = await conv_repo.get_by_id(conversation_id)
-        if not existing_conv or (
-            user_id and existing_conv.get("user_id") and existing_conv.get("user_id") != user_id
-        ):
+        if not existing_conv or existing_conv.get("user_id") != user_id:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Conversation '{conversation_id}' was not found.",
@@ -182,7 +180,7 @@ async def create_task(
 )
 async def list_tasks(
     limit: int = 50,
-    current_user: Optional[dict] = Depends(get_optional_current_user),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     Returns recent tasks ordered by creation time descending.
@@ -198,7 +196,7 @@ async def list_tasks(
 
     task_repo = TaskRepository(db)
     msg_repo = MessageRepository(db)
-    user_id = current_user["_id"] if current_user else None
+    user_id = current_user["_id"]
     docs = await task_repo.list_recent(limit=min(limit, 100), user_id=user_id)
 
     results = []
@@ -235,7 +233,7 @@ async def list_tasks(
 )
 async def get_task(
     task_id: str,
-    current_user: Optional[dict] = Depends(get_optional_current_user),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     Retrieves current task execution state, outcome, timestamps, and result content.
@@ -259,12 +257,11 @@ async def get_task(
 
     task_repo = TaskRepository(db)
     msg_repo = MessageRepository(db)
+    event_repo = ExecutionEventRepository(db)
 
     task_doc = await task_repo.get_by_id(task_id)
-    user_id = current_user["_id"] if current_user else None
-    if not task_doc or (
-        user_id and task_doc.get("user_id") and task_doc.get("user_id") != user_id
-    ):
+    user_id = current_user["_id"]
+    if not task_doc or task_doc.get("user_id") != user_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Task '{task_id}' was not found.",
@@ -276,6 +273,10 @@ async def get_task(
         msg = await msg_repo.get_by_id(task_doc["result_message_id"])
         if msg:
             result_content = msg.get("content")
+
+    # Populate real execution stage from persisted ExecutionEvent records
+    events = await event_repo.get_by_task_id(task_id)
+    latest_event = events[-1] if events else None
 
     return TaskResponse(
         task_id=task_doc["_id"],
@@ -290,4 +291,6 @@ async def get_task(
         error_message=task_doc.get("error_message"),
         provider=task_doc.get("provider"),
         model=task_doc.get("model"),
+        current_stage=latest_event.get("component") if latest_event else None,
+        stage_summary=latest_event.get("summary") if latest_event else None,
     )
