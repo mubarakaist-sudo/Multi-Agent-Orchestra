@@ -1,4 +1,5 @@
 import logging
+import os
 from typing import Optional
 from pymongo import AsyncMongoClient
 from pymongo.errors import ConnectionFailure, ServerSelectionTimeoutError
@@ -16,6 +17,13 @@ class MongoDBManager:
 
     async def connect(self) -> None:
         """Initialize the AsyncMongoClient instance."""
+        if os.getenv("VERCEL") == "1":
+            env_uri = os.getenv("MONGODB_URI", "").strip()
+            if not env_uri or "localhost" in env_uri or "127.0.0.1" in env_uri:
+                logger.error("MONGODB_URI is missing or points to localhost in Vercel environment.")
+                self.client = None
+                raise RuntimeError("MONGODB_URI is not configured for Vercel production.")
+
         try:
             logger.info("Initializing MongoDB AsyncMongoClient...")
             self.client = AsyncMongoClient(
