@@ -8,7 +8,11 @@ import httpx
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.core.firebase_admin import FirebaseConfigError, FirebaseServiceError
+from app.core.firebase_admin import (
+    FirebaseConfigError,
+    FirebaseServiceError,
+    _parse_service_account_json,
+)
 from app.db.mongodb import mongo_manager
 from app.main import app
 from tests.test_conversation_flow import InMemoryDB
@@ -123,6 +127,19 @@ async def run_all_auth_tests():
             assert (await client.get(f"/api/v1/conversations/{conv_id}", headers=headers_b)).status_code == 404
             assert (await client.get(f"/api/v1/tasks/{task_id}", headers=headers_b)).status_code == 404
             print("PASS: Cross-user conversation and task access blocked with 404")
+
+    # 7. Service account JSON parsing & normalization tests
+    for bad_json in ["not-json", '{"project_id": "p1"}']:
+        try:
+            _parse_service_account_json(bad_json)
+            assert False, "Expected FirebaseConfigError"
+        except FirebaseConfigError:
+            pass
+    parsed = _parse_service_account_json(
+        '{"project_id": "p1", "client_email": "a@b.iam.gserviceaccount.com", "private_key": "line1\\\\nline2"}'
+    )
+    assert parsed["private_key"] == "line1\nline2"
+    print("PASS: Service account JSON validation and private_key newline normalization")
 
     print("✅ ALL FIREBASE AUTH, EMAIL VERIFICATION, 503 FAIL-CLOSED & OWNERSHIP TESTS PASSED!")
 

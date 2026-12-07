@@ -11,6 +11,8 @@ from firebase_admin import exceptions as firebase_exceptions
 
 logger = logging.getLogger(__name__)
 
+_REQUIRED_SA_FIELDS = ("project_id", "client_email", "private_key")
+
 
 class FirebaseConfigError(RuntimeError):
     """Raised when Firebase Admin server credentials are missing or invalid."""
@@ -18,6 +20,30 @@ class FirebaseConfigError(RuntimeError):
 
 class FirebaseServiceError(RuntimeError):
     """Raised when Firebase verification service is temporarily unavailable."""
+
+
+def _parse_service_account_json(sa_json: str) -> dict[str, Any]:
+    """Parses and validates FIREBASE_SERVICE_ACCOUNT_JSON without logging secrets."""
+    try:
+        sa_dict = json.loads(sa_json)
+    except json.JSONDecodeError as exc:
+        logger.error("FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON (line %s, col %s).", exc.lineno, exc.colno)
+        raise FirebaseConfigError("Firebase server credentials are not valid JSON.") from exc
+
+    if not isinstance(sa_dict, dict):
+        logger.error("FIREBASE_SERVICE_ACCOUNT_JSON must be a JSON object.")
+        raise FirebaseConfigError("Firebase server credentials must be a JSON object.")
+
+    missing = [f for f in _REQUIRED_SA_FIELDS if not str(sa_dict.get(f, "")).strip()]
+    if missing:
+        logger.error("FIREBASE_SERVICE_ACCOUNT_JSON is missing required fields: %s", ", ".join(missing))
+        raise FirebaseConfigError("Firebase server credentials are missing required fields.")
+
+    # Normalize escaped newlines in private_key (common when pasted into Vercel env vars)
+    if "\\n" in sa_dict["private_key"]:
+        sa_dict["private_key"] = sa_dict["private_key"].replace("\\n", "\n")
+
+    return sa_dict
 
 
 def _ensure_firebase_app() -> firebase_admin.App:
@@ -31,15 +57,21 @@ def _ensure_firebase_app() -> firebase_admin.App:
     project_id = os.getenv("FIREBASE_PROJECT_ID", "").strip()
 
     if sa_json:
+        sa_dict = _parse_service_account_json(sa_json)
         try:
-            cred = credentials.Certificate(json.loads(sa_json))
+            cred = credentials.Certificate(sa_dict)
+        except Exception as exc:
+            logger.error("Invalid Firebase private key or certificate: %s", type(exc).__name__)
+            raise FirebaseConfigError("Firebase private key or certificate is invalid.") from exc
+
+        try:
             return firebase_admin.initialize_app(cred)
         except Exception as exc:
-            logger.error("Invalid FIREBASE_SERVICE_ACCOUNT_JSON configuration: %s", type(exc).__name__)
-            raise FirebaseConfigError("Firebase server credentials are misconfigured.") from exc
+            logger.error("Firebase Admin SDK initialization failed: %s", type(exc).__name__)
+            raise FirebaseConfigError("Firebase Admin SDK initialization failed.") from exc
 
     if os.getenv("VERCEL") == "1":
-        logger.error("FIREBASE_SERVICE_ACCOUNT_JSON is not configured in Vercel production.")
+        logger.error("FIREBASE_SERVICE_ACCOUNT_JSON is missing in Vercel environment.")
         raise FirebaseConfigError("Firebase server credentials are not configured.")
 
     if not project_id:
