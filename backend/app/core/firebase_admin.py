@@ -8,6 +8,10 @@ import firebase_admin
 from firebase_admin import auth as firebase_auth
 from firebase_admin import credentials
 from firebase_admin import exceptions as firebase_exceptions
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token as google_id_token
+
+from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -53,8 +57,8 @@ def _ensure_firebase_app() -> firebase_admin.App:
     except ValueError:
         pass
 
-    sa_json = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip()
-    project_id = os.getenv("FIREBASE_PROJECT_ID", "").strip()
+    sa_json = (os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON") or settings.FIREBASE_SERVICE_ACCOUNT_JSON).strip()
+    project_id = (os.getenv("FIREBASE_PROJECT_ID") or settings.FIREBASE_PROJECT_ID).strip()
 
     if sa_json:
         sa_dict = _parse_service_account_json(sa_json)
@@ -83,21 +87,42 @@ def _ensure_firebase_app() -> firebase_admin.App:
 
 def verify_firebase_token(id_token: str) -> dict[str, Any]:
     """
-    Cryptographically verifies a Firebase ID token using Firebase Admin SDK.
-    Checks signature, expiration, and revocation status.
+    Cryptographically verifies a Firebase ID token.
+    Uses firebase_admin (with check_revoked=True) when service-account credentials
+    are configured, and google.oauth2.id_token.verify_firebase_token when only
+    FIREBASE_PROJECT_ID is configured locally.
     Raises FirebaseConfigError, FirebaseServiceError, or ValueError/FirebaseAuthError.
     """
-    _ensure_firebase_app()
-    try:
-        return firebase_auth.verify_id_token(id_token, check_revoked=True)
-    except (
-        firebase_auth.InvalidIdTokenError,
-        firebase_auth.ExpiredIdTokenError,
-        firebase_auth.RevokedIdTokenError,
-        firebase_auth.UserDisabledError,
-        ValueError,
-    ):
-        raise
-    except firebase_exceptions.FirebaseError as exc:
-        logger.error("Firebase verification service error: %s", type(exc).__name__)
-        raise FirebaseServiceError("Firebase verification service is temporarily unavailable.") from exc
+    sa_json = (os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON") or settings.FIREBASE_SERVICE_ACCOUNT_JSON).strip()
+    project_id = (os.getenv("FIREBASE_PROJECT_ID") or settings.FIREBASE_PROJECT_ID).strip()
+
+    if sa_json:
+        _ensure_firebase_app()
+        try:
+            return firebase_auth.verify_id_token(id_token, check_revoked=True)
+        except (
+            firebase_auth.InvalidIdTokenError,
+            firebase_auth.ExpiredIdTokenError,
+            firebase_auth.RevokedIdTokenError,
+            firebase_auth.UserDisabledError,
+            ValueError,
+        ):
+            raise
+        except firebase_exceptions.FirebaseError as exc:
+            logger.error("Firebase verification service error: %s", type(exc).__name__)
+            raise FirebaseServiceError("Firebase verification service is temporarily unavailable.") from exc
+
+    if os.getenv("VERCEL") == "1":
+        logger.error("FIREBASE_SERVICE_ACCOUNT_JSON is missing in Vercel environment.")
+        raise FirebaseConfigError("Firebase server credentials are not configured.")
+
+    if not project_id:
+        logger.error("Neither FIREBASE_SERVICE_ACCOUNT_JSON nor FIREBASE_PROJECT_ID is configured.")
+        raise FirebaseConfigError("Firebase server credentials are not configured.")
+
+    decoded = google_id_token.verify_firebase_token(
+        id_token, google_requests.Request(), audience=project_id
+    )
+    if "uid" not in decoded and "sub" in decoded:
+        decoded["uid"] = decoded["sub"]
+    return decoded

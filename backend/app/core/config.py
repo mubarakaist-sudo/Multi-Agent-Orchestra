@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     MODEL_TIMEOUT_SECONDS: int = 30
 
+    # Firebase Admin SDK
+    FIREBASE_PROJECT_ID: str = ""
+    FIREBASE_SERVICE_ACCOUNT_JSON: str = ""
+
     # Orchestration & Planning Bounds (Slice 1.3)
     PLANNER_MAX_OUTPUT_TOKENS: int = 512
     PLANNER_MAX_STEPS: int = 5
