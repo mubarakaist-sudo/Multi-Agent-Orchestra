@@ -23,6 +23,13 @@ from app.providers.base import ModelProvider
 logger = logging.getLogger(__name__)
 
 
+def route_after_intake(state: WorkflowState) -> Literal["planner", "error_handler"]:
+    """Route to planner on success or error_handler if intake failed."""
+    if state.get("status") == "failed":
+        return "error_handler"
+    return "planner"
+
+
 def route_after_planner(state: WorkflowState) -> Literal["executor", "error_handler"]:
     """Route to executor on success or error_handler if planning failed."""
     if state.get("status") == "failed":
@@ -55,6 +62,13 @@ def route_after_verifier(
     return "executor"
 
 
+def route_after_persist(state: WorkflowState) -> Literal["error_handler", "__end__"]:
+    """Route to error_handler if persistence failed, otherwise end workflow."""
+    if state.get("status") == "failed":
+        return "error_handler"
+    return END
+
+
 def build_workflow(
     provider: ModelProvider,
     task_repo: TaskRepository,
@@ -77,7 +91,11 @@ def build_workflow(
 
     # 2. Add control-flow edges
     graph.set_entry_point("intake")
-    graph.add_edge("intake", "planner")
+    graph.add_conditional_edges(
+        "intake",
+        route_after_intake,
+        {"planner": "planner", "error_handler": "error_handler"},
+    )
 
     graph.add_conditional_edges(
         "planner",
@@ -101,7 +119,11 @@ def build_workflow(
         },
     )
 
-    graph.add_edge("persist", END)
+    graph.add_conditional_edges(
+        "persist",
+        route_after_persist,
+        {"error_handler": "error_handler", END: END},
+    )
     graph.add_edge("error_handler", END)
 
     return graph.compile()

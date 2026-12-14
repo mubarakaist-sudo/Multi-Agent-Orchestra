@@ -12,6 +12,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 from bson import ObjectId
 import httpx
+from pymongo.errors import OperationFailure
 import uvicorn
 
 # Ensure backend root is on sys.path
@@ -333,12 +334,231 @@ async def run_all_tasks_api_tests():
                 assert res_prov_health.json()["provider"] == "gemini"
                 print("[T-11] Existing health probes intact.")
 
+                # -----------------------------------------------------------
+                # T-12: PyMongoError / OperationFailure -> 503 (never 500 or secret leak)
+                # -----------------------------------------------------------
+                failing_collection = MagicMock()
+                failing_collection.insert_one = AsyncMock(
+                    side_effect=OperationFailure(
+                        "bad auth : authentication failed for mongodb+srv://mao_app_user:SuperSecret123@mao-cluster.la5a4hw.mongodb.net",
+                        code=8000,
+                    )
+                )
+                failing_db = {
+                    "conversations": failing_collection,
+                    "tasks": MagicMock(),
+                    "messages": MagicMock(),
+                    "execution_events": MagicMock(),
+                }
+                with patch.object(mongo_manager, "get_database", return_value=failing_db):
+                    res_db_err = await client.post(
+                        "/api/v1/tasks",
+                        json={"goal": "Trigger Atlas auth failure"},
+                    )
+                assert res_db_err.status_code == 503, (
+                    f"Expected 503 on OperationFailure, got {res_db_err.status_code}: {res_db_err.text}"
+                )
+                assert "SuperSecret123" not in res_db_err.text
+                assert "mongodb+srv://" not in res_db_err.text
+                assert res_db_err.json()["detail"] == "Database service is temporarily unavailable."
+                print("[T-12] OperationFailure during POST /api/v1/tasks safely mapped to 503 without secret leak.")
+
+                # -----------------------------------------------------------
+                # T-13: /health/ready sanitizes DB errors without leaking URIs/secrets
+                # -----------------------------------------------------------
+                fake_ping_db = MagicMock()
+                fake_ping_db.command = AsyncMock(
+                    side_effect=OperationFailure(
+                        "bad auth : mongodb+srv://mao_app_user:SuperSecret123@mao-cluster.la5a4hw.mongodb.net",
+                        code=8000,
+                    )
+                )
+                with patch.object(mongo_manager, "ensure_connected", new_callable=AsyncMock), \
+                     patch.object(mongo_manager, "client", True), \
+                     patch.object(mongo_manager, "get_database", return_value=fake_ping_db):
+                    res_ready_err = await client.get("/health/ready")
+                assert res_ready_err.status_code == 503
+                assert "SuperSecret123" not in res_ready_err.text
+                assert "mongodb+srv://" not in res_ready_err.text
+                assert "bad auth" not in res_ready_err.text.lower()
+                print("[T-13] /health/ready returns 503 with sanitized error output.")
+
+                # -----------------------------------------------------------
+                # T-14: VERCEL=1 executes workflow inline before returning 202
+                # -----------------------------------------------------------
+                mock_gen.side_effect = [planner_mock_res, executor_mock_res]
+                with patch.dict(os.environ, {"VERCEL": "1"}):
+                    res_vercel = await client.post(
+                        "/api/v1/tasks",
+                        json={"goal": "Explain quantum physics inline on Vercel"},
+                    )
+                assert res_vercel.status_code == 202, f"Expected 202, got {res_vercel.status_code}: {res_vercel.text}"
+                data_vercel = res_vercel.json()
+                assert data_vercel["status"] == "completed", (
+                    f"Expected status='completed' when VERCEL=1, got {data_vercel['status']}"
+                )
+                assert data_vercel["result"] is not None and "quantum" in data_vercel["result"].lower()
+                assert data_vercel["started_at"] is not None
+                assert data_vercel["completed_at"] is not None
+                print("[T-14] VERCEL=1 executes workflow inline and returns updated completed TaskResponse.")
+
+                # -----------------------------------------------------------
+                # T-15: CORS preflight allows Vercel production origin
+                # -----------------------------------------------------------
+                res_cors = await client.options(
+                    "/api/v1/tasks",
+                    headers={
+                        "Origin": "https://multi-agent-orchestra-s9u2.vercel.app",
+                        "Access-Control-Request-Method": "POST",
+                        "Access-Control-Request-Headers": "authorization,content-type",
+                    },
+                )
+                assert res_cors.status_code == 200, (
+                    f"Expected 200 for Vercel CORS preflight, got {res_cors.status_code}: {res_cors.text}"
+                )
+                assert (
+                    res_cors.headers.get("access-control-allow-origin")
+                    == "https://multi-agent-orchestra-s9u2.vercel.app"
+                )
+                print("[T-15] CORS preflight permits https://multi-agent-orchestra-s9u2.vercel.app.")
+
         finally:
+            _auth_patch.stop()
             server.should_exit = True
             await server_task
 
-    print("=== ALL 11 TASKS API INTEGRATION TESTS PASSED SUCCESSFULLY! ===")
+
+def test_mongodb_manager_loop_rebind():
+    """T-16: Verify MongoDBManager cleanly rebinds AsyncMongoClient across closed/new event loops."""
+    from app.db.mongodb import MongoDBManager
+
+    mgr = MongoDBManager()
+    loop1 = asyncio.new_event_loop()
+    try:
+        loop1.run_until_complete(mgr.connect())
+        client1 = mgr.client
+        assert client1 is not None
+    finally:
+        loop1.close()
+
+    async def _rebind_and_close():
+        await mgr.ensure_connected()
+        client2 = mgr.client
+        assert client2 is not None and client2 is not client1
+        await mgr.close()
+
+    asyncio.run(_rebind_and_close())
+    print("[T-16] MongoDBManager cleanly rebinds AsyncMongoClient across closed/new event loops.")
+
+
+def test_cross_loop_lifespan_and_vercel_post_tasks():
+    """T-17: Cross-loop lifespan startup + POST /api/v1/tasks with VERCEL=1 binds to db2 and leaves db1 untouched."""
+    from app.providers.factory import provider_factory
+
+    db1 = InMemoryDB()
+    db2 = InMemoryDB()
+
+    planner_json = json.dumps({
+        "intent": "Explain cross-loop resilience",
+        "steps": ["Check loop", "Run workflow"],
+        "system_prompt": "Be concise",
+        "refined_goal": "Explain cross-loop resilience clearly",
+    })
+    planner_res = ModelResponse(
+        content=planner_json,
+        provider="gemini",
+        model="gemini-3.5-flash-lite",
+        latency_ms=40,
+    )
+    executor_res = ModelResponse(
+        content="Cross-loop resilience keeps database clients bound to the active event loop.",
+        provider="gemini",
+        model="gemini-3.5-flash-lite",
+        latency_ms=60,
+    )
+
+    loop1 = asyncio.new_event_loop()
+    client1 = None
+    try:
+        async def _startup_on_loop1():
+            with patch.object(mongo_manager, "get_database", return_value=db1):
+                cm = app.router.lifespan_context(app)
+                await cm.__aenter__()
+                return mongo_manager.client
+
+        client1 = loop1.run_until_complete(_startup_on_loop1())
+        assert client1 is not None
+    finally:
+        loop1.close()
+
+    async def _request_on_loop2():
+        with patch.object(mongo_manager, "get_database", return_value=db2), \
+             patch("app.api.deps.verify_firebase_token", return_value={"uid": "test-user-1", "email": "test@example.com", "email_verified": True}), \
+             patch("app.providers.gemini.GeminiProvider.generate", new_callable=AsyncMock, side_effect=[planner_res, executor_res]), \
+             patch.dict(os.environ, {"VERCEL": "1", "MONGODB_URI": "mongodb+srv://test:test@cluster.example.mongodb.net/maas"}):
+            await mongo_manager.ensure_connected()
+            client2 = mongo_manager.client
+            assert client2 is not None and client2 is not client1
+
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(
+                transport=transport,
+                base_url="http://testserver",
+                headers={"Authorization": "Bearer test-token"},
+            ) as client:
+                res = await client.post(
+                    "/api/v1/tasks",
+                    json={"goal": "Explain cross-loop resilience"},
+                )
+            assert res.status_code == 202, f"Expected 202, got {res.status_code}: {res.text}"
+            body = res.json()
+            assert body["status"] == "completed"
+            assert body["result"] and "cross-loop" in body["result"].lower()
+            assert len(db2["tasks"].docs) == 1
+            stored_task = next(iter(db2["tasks"].docs.values()))
+            assert stored_task["status"] == "completed"
+            assert len(db2["execution_events"].docs) == 5
+            assert len(db1["tasks"].docs) == 0
+
+        await provider_factory.close()
+        await mongo_manager.close()
+
+    asyncio.run(_request_on_loop2())
+    print("[T-17] Cross-loop lifespan + POST /api/v1/tasks (VERCEL=1) executes cleanly on db2 without touching db1.")
+
+
+def test_sanitize_db_error_and_env_uri_override():
+    """T-18: sanitize_db_error redacts key/value secrets and connect() honors runtime MONGODB_URI."""
+    from app.db.mongodb import MongoDBManager, sanitize_db_error
+
+    exc = RuntimeError(
+        "bad auth for mongodb+srv://mao_user:UriSecret99@cluster.mongodb.net/?retryWrites=true "
+        "password=KvSecret123 token='TokSecret456' api_key=\"ApiSecret789\""
+    )
+    sanitized = sanitize_db_error(exc)
+    assert "UriSecret99" not in sanitized
+    assert "KvSecret123" not in sanitized
+    assert "TokSecret456" not in sanitized
+    assert "ApiSecret789" not in sanitized
+    assert "mongodb://[REDACTED]" in sanitized
+    assert "[REDACTED]" in sanitized
+
+    async def _verify_connect_uses_env_uri():
+        mgr = MongoDBManager()
+        with patch.dict(os.environ, {"MONGODB_URI": "mongodb://override-host:27017/maas_override", "VERCEL": "0"}), \
+             patch("app.db.mongodb.AsyncMongoClient") as mock_client_cls:
+            mock_client_cls.return_value = MagicMock()
+            await mgr.connect()
+            mock_client_cls.assert_called_once()
+            assert mock_client_cls.call_args.args[0] == "mongodb://override-host:27017/maas_override"
+
+    asyncio.run(_verify_connect_uses_env_uri())
+    print("[T-18] sanitize_db_error key/value redaction & runtime MONGODB_URI override verified.")
 
 
 if __name__ == "__main__":
     asyncio.run(run_all_tasks_api_tests())
+    test_mongodb_manager_loop_rebind()
+    test_cross_loop_lifespan_and_vercel_post_tasks()
+    test_sanitize_db_error_and_env_uri_override()
+    print("=== ALL 18 TASKS API INTEGRATION TESTS PASSED SUCCESSFULLY! ===")

@@ -38,6 +38,7 @@ class GeminiProvider(ModelProvider):
         # SDK types.HttpOptions expects timeout in milliseconds
         self._timeout_ms = timeout_seconds * 1000
         self._client: Optional[genai.Client] = None
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
 
     @property
     def provider_name(self) -> str:
@@ -45,21 +46,50 @@ class GeminiProvider(ModelProvider):
 
     async def startup(self) -> None:
         """
-        Initialize the persistent asynchronous GenAI client during application lifespan startup.
+        Initialize or rebind the asynchronous GenAI client for the active event loop.
         Never logs API keys or secrets.
         """
-        if not self._client:
-            logger.info(
-                "Initializing Gemini client (model: %s, timeout: %ss)...",
-                self._model_name,
-                self._timeout_seconds,
-            )
-            # genai.Client accepts api_key and http_options
-            self._client = genai.Client(
-                api_key=self._api_key or "placeholder_key",
-                http_options=types.HttpOptions(timeout=float(self._timeout_ms)),
-            )
-            logger.info("Gemini client initialized.")
+        # Preserve injected test doubles (e.g. MagicMock in unit tests)
+        if self._client is not None and not isinstance(self._client, genai.Client):
+            return
+
+        try:
+            running_loop = asyncio.get_running_loop()
+        except RuntimeError:
+            running_loop = None
+
+        # Reuse existing client if it is already bound to the active, open event loop
+        if (
+            self._client is not None
+            and self._loop is not None
+            and not self._loop.is_closed()
+            and (running_loop is None or self._loop is running_loop)
+        ):
+            return
+
+        # Drop stale client across closed/changed loops; only aclose() if bound to current open loop or no loop
+        if self._client is not None:
+            if self._loop is None or (not self._loop.is_closed() and self._loop is running_loop):
+                try:
+                    if hasattr(self._client, "aio") and hasattr(self._client.aio, "aclose"):
+                        await self._client.aio.aclose()
+                except Exception as exc:
+                    logger.warning("Notice while resetting stale Gemini client: %s", type(exc).__name__)
+            self._client = None
+            self._loop = None
+
+        logger.info(
+            "Initializing Gemini client (model: %s, timeout: %ss)...",
+            self._model_name,
+            self._timeout_seconds,
+        )
+        # genai.Client accepts api_key and http_options
+        self._client = genai.Client(
+            api_key=self._api_key or "placeholder_key",
+            http_options=types.HttpOptions(timeout=float(self._timeout_ms)),
+        )
+        self._loop = running_loop
+        logger.info("Gemini client initialized.")
 
     async def close(self) -> None:
         """
@@ -68,14 +98,23 @@ class GeminiProvider(ModelProvider):
         if self._client:
             logger.info("Closing Gemini client transport...")
             try:
-                if hasattr(self._client, "aio") and hasattr(self._client.aio, "aclose"):
-                    await self._client.aio.aclose()
-                elif hasattr(self._client, "close"):
-                    self._client.close()
+                try:
+                    running_loop = asyncio.get_running_loop()
+                except RuntimeError:
+                    running_loop = None
+                if self._loop is None or (
+                    not self._loop.is_closed()
+                    and (running_loop is None or self._loop is running_loop)
+                ):
+                    if hasattr(self._client, "aio") and hasattr(self._client.aio, "aclose"):
+                        await self._client.aio.aclose()
+                    elif hasattr(self._client, "close"):
+                        self._client.close()
             except Exception as exc:
                 logger.warning("Notice during Gemini client transport shutdown: %s", type(exc).__name__)
             finally:
                 self._client = None
+                self._loop = None
                 logger.info("Gemini client closed.")
 
     def _prepare_request_payload(
@@ -143,8 +182,7 @@ class GeminiProvider(ModelProvider):
         Executes asynchronous generation using Gemini.
         Applies input formatting, timeout bounds, and sanitized error mapping.
         """
-        if not self._client:
-            await self.startup()
+        await self.startup()
 
         if not self._api_key or self._api_key.lower() == "your_gemini_api_key_here":
             raise ProviderError(
@@ -294,8 +332,7 @@ class GeminiProvider(ModelProvider):
         Opt-in explicit network verification test.
         Queries model metadata from the Gemini API to verify API key validity without generation cost.
         """
-        if not self._client:
-            await self.startup()
+        await self.startup()
 
         if not self._api_key or self._api_key.lower() == "your_gemini_api_key_here":
             raise ProviderError(

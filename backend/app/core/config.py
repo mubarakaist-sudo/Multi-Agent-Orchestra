@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     # MongoDB connection configuration
     MONGODB_URI: str = "mongodb://localhost:27017"
     MONGODB_DATABASE: str = "multi_agent_orchestra"
-    MONGODB_TIMEOUT_MS: int = 3000
+    MONGODB_TIMEOUT_MS: int = 10000
 
     # Model Provider Configuration (Gemini active in Milestone 1)
     DEFAULT_MODEL_PROVIDER: str = "gemini"

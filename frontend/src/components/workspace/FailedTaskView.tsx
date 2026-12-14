@@ -3,7 +3,7 @@ import { submitTask, TaskRecord } from "../../services/tasksApi";
 
 interface FailedTaskViewProps {
   task: TaskRecord;
-  onRetryDispatched: (taskId: string) => void;
+  onRetryDispatched: (task: TaskRecord) => void;
   onNewTask: () => void;
   onBackToWorkspace: () => void;
 }
@@ -15,10 +15,11 @@ export const FailedTaskView: React.FC<FailedTaskViewProps> = ({
   onBackToWorkspace,
 }) => {
   const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const handleCopyPrompt = () => {
-    navigator.clipboard.writeText(task.goal);
+    navigator.clipboard?.writeText(task.goal)?.catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -26,11 +27,12 @@ export const FailedTaskView: React.FC<FailedTaskViewProps> = ({
   const handleRetry = async () => {
     if (retrying) return;
     setRetrying(true);
+    setRetryError(null);
     try {
       const newTask = await submitTask(task.goal, task.conversation_id);
-      onRetryDispatched(newTask.task_id);
-    } catch (err) {
-      console.error("Retry failed:", err);
+      onRetryDispatched(newTask);
+    } catch (err: any) {
+      setRetryError(err?.message || "Failed to retry task. Please try again.");
       setRetrying(false);
     }
   };
@@ -119,6 +121,14 @@ export const FailedTaskView: React.FC<FailedTaskViewProps> = ({
             </p>
           </div>
         </div>
+
+        {/* Retry Error Banner */}
+        {retryError && (
+          <div className="px-space-md py-space-xs rounded-lg bg-error/10 border border-error/30 text-error text-[13px] flex items-center gap-2">
+            <span className="material-symbols-outlined text-[16px]">error</span>
+            <span>{retryError}</span>
+          </div>
+        )}
 
         {/* Action Buttons */}
         <div className="flex items-center gap-space-sm pt-space-xs">

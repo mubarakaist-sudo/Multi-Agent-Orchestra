@@ -7,6 +7,7 @@ import time
 from typing import Any, Callable, Optional
 
 from app.core.config import settings
+from app.db.mongodb import sanitize_db_error
 from app.providers.base import (
     ChatMessage,
     GenerateOptions,
@@ -75,7 +76,7 @@ def make_intake_node(
             )
             return {"status": "running", "sequence": 1}
         except Exception as exc:
-            logger.error("Intake node database error on task %s: %s", task_id, exc)
+            logger.error("Intake node database error on task %s: %s", task_id, sanitize_db_error(exc))
             return {
                 "status": "failed",
                 "error_message": "Database failure during task intake.",
@@ -142,7 +143,7 @@ def make_planner_node(
                 parsed_json = json.loads(cleaned_text)
                 plan = PlannerOutput.model_validate(parsed_json)
             except Exception as parse_exc:
-                logger.warning("Planner returned malformed output for task %s: %s", task_id, parse_exc)
+                logger.warning("Planner returned malformed output for task %s: %s", task_id, type(parse_exc).__name__)
                 await event_repo.append(
                     task_id=task_id,
                     component="planner",
@@ -191,7 +192,7 @@ def make_planner_node(
             )
             return {"status": "failed", "error_message": pe.safe_message}
         except Exception as exc:
-            logger.error("Unexpected error in planner_node for task %s: %s", task_id, exc)
+            logger.error("Unexpected error in planner_node for task %s: %s", task_id, sanitize_db_error(exc))
             return {
                 "status": "failed",
                 "error_message": "An unexpected error occurred during task planning.",
@@ -264,7 +265,7 @@ def make_execution_node(
             )
             return {"status": "failed", "error_message": pe.safe_message}
         except Exception as exc:
-            logger.error("Unexpected error in execution_node for task %s: %r", task_id, exc, exc_info=True)
+            logger.error("Unexpected error in execution_node for task %s: %s", task_id, sanitize_db_error(exc))
             return {
                 "status": "failed",
                 "error_message": "An unexpected error occurred during model execution.",
@@ -418,7 +419,7 @@ def make_persist_node(
                 "result_message_id": msg_id,
             }
         except Exception as exc:
-            logger.error("Persistence failed for task %s: %s", task_id, exc)
+            logger.error("Persistence failed for task %s: %s", task_id, sanitize_db_error(exc))
             return {
                 "status": "failed",
                 "error_message": "Internal persistence error.",
@@ -453,7 +454,7 @@ def make_error_handler_node(
                 summary=f"Task execution failed: {err_msg}",
             )
         except Exception as exc:
-            logger.error("Error handler failed to update task %s in DB: %s", task_id, exc)
+            logger.error("Error handler failed to update task %s in DB: %s", task_id, sanitize_db_error(exc))
 
         return {"status": "failed"}
 

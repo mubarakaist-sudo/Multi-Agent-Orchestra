@@ -29,6 +29,14 @@ export const ConversationsView: React.FC<ConversationsViewProps> = ({
   const [activeTaskStatus, setActiveTaskStatus] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!selectedId && conversations.length > 0) {
@@ -91,35 +99,50 @@ export const ConversationsView: React.FC<ConversationsViewProps> = ({
 
     try {
       const task = await submitTask(prompt, selectedConv.id);
-      setActiveTaskStatus("Working on your follow-up...");
+      if (!isMountedRef.current) return;
 
-      // Poll in-thread until completed or failed
       let done = false;
-      for (let i = 0; i < 40; i++) {
-        await new Promise((r) => setTimeout(r, 1500));
-        const statusData = await fetchTask(task.task_id);
-        if (statusData.status === "completed") {
-          done = true;
-          break;
-        } else if (statusData.status === "failed") {
-          setSendError(statusData.error_message || "Failed to generate response.");
-          done = true;
-          break;
+      if (task.status === "completed") {
+        done = true;
+      } else if (task.status === "failed" || task.status === "cancelled") {
+        setSendError(task.error_message || "Failed to generate response.");
+        done = true;
+      } else {
+        setActiveTaskStatus("Working on your follow-up...");
+        // Poll in-thread until completed or failed
+        for (let i = 0; i < 40; i++) {
+          await new Promise((r) => setTimeout(r, 1500));
+          if (!isMountedRef.current) return;
+          const statusData = await fetchTask(task.task_id);
+          if (!isMountedRef.current) return;
+          if (statusData.status === "completed") {
+            done = true;
+            break;
+          } else if (statusData.status === "failed" || statusData.status === "cancelled") {
+            setSendError(statusData.error_message || "Failed to generate response.");
+            done = true;
+            break;
+          }
         }
       }
 
-      if (!done) {
+      if (!done && isMountedRef.current) {
         setSendError("Response is still processing. Refresh in a moment to view.");
       }
 
       const updatedMsgs = await fetchConversationMessages(selectedConv.id);
+      if (!isMountedRef.current) return;
       setMessages(updatedMsgs);
       onConversationsChanged();
     } catch (err: any) {
+      if (!isMountedRef.current) return;
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setSendError(err.message || "Failed to send follow-up.");
     } finally {
-      setSending(false);
-      setActiveTaskStatus(null);
+      if (isMountedRef.current) {
+        setSending(false);
+        setActiveTaskStatus(null);
+      }
     }
   };
 

@@ -24,8 +24,17 @@ async def test_endpoints():
     while not server.started:
         await asyncio.sleep(0.1)
 
+    _auth_patch = patch(
+        "app.api.deps.verify_firebase_token",
+        return_value={"uid": "test-user-1", "email": "test@example.com", "email_verified": True},
+    )
+    _auth_patch.start()
     try:
-        async with httpx.AsyncClient(base_url="http://127.0.0.1:8001", timeout=5.0) as client:
+        async with httpx.AsyncClient(
+            base_url="http://127.0.0.1:8001",
+            timeout=5.0,
+            headers={"Authorization": "Bearer test-token"},
+        ) as client:
             # 1. Test GET /api/v1/provider/health (Zero quota check)
             res_health = await client.get("/api/v1/provider/health")
             print("[1] GET /api/v1/provider/health:", res_health.status_code, res_health.json())
@@ -93,6 +102,7 @@ async def test_endpoints():
                 assert "rate limit" in res_err.json()["error"].lower()
 
     finally:
+        _auth_patch.stop()
         server.should_exit = True
         await server_task
 

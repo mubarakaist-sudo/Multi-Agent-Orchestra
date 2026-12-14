@@ -1,18 +1,38 @@
 /**
  * Task and Conversation API service using Vite proxy.
  */
-import { auth } from "./firebase";
+import { getAuthHeaders } from "./authHeaders";
 
 const BASE_URL = import.meta.env.VITE_BACKEND_URL || "";
 
-async function getAuthHeaders(extra?: Record<string, string>): Promise<Record<string, string>> {
-  const headers: Record<string, string> = { ...(extra || {}) };
-  const user = auth.currentUser;
-  if (user) {
-    const token = await user.getIdToken();
-    headers["Authorization"] = `Bearer ${token}`;
+async function parseJsonSafe<T = any>(
+  response: Response
+): Promise<{ data: T | null; rawText: string; isJson: boolean }> {
+  const rawText = await response.text();
+  if (!rawText) {
+    return { data: null, rawText: "", isJson: false };
   }
-  return headers;
+  try {
+    return { data: JSON.parse(rawText) as T, rawText, isJson: true };
+  } catch {
+    return { data: null, rawText, isJson: false };
+  }
+}
+
+function extractErrorMessage(
+  res: Response,
+  parsed: any,
+  rawText: string,
+  fallback: string
+): string {
+  const msg = parsed?.detail || parsed?.error || parsed?.message;
+  if (typeof msg === "string" && msg.trim()) {
+    return msg;
+  }
+  if (rawText && !rawText.trim().startsWith("<")) {
+    return `HTTP ${res.status}: ${rawText.slice(0, 200)}`;
+  }
+  return `HTTP ${res.status}: ${res.statusText || fallback}`;
 }
 
 export interface TaskRecord {
@@ -62,12 +82,14 @@ export async function submitTask(goal: string, conversationId?: string): Promise
     }),
   });
 
+  const { data, rawText, isJson } = await parseJsonSafe<TaskRecord>(res);
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: "Failed to dispatch task." }));
-    throw new Error(err.detail || "Failed to dispatch task.");
+    throw new Error(extractErrorMessage(res, data, rawText, "Failed to dispatch task."));
   }
-
-  return res.json();
+  if (!isJson || !data) {
+    throw new Error(`Unexpected non-JSON response (HTTP ${res.status})`);
+  }
+  return data;
 }
 
 export async function fetchTask(taskId: string): Promise<TaskRecord> {
@@ -77,11 +99,14 @@ export async function fetchTask(taskId: string): Promise<TaskRecord> {
     credentials: "include",
   });
 
+  const { data, rawText, isJson } = await parseJsonSafe<TaskRecord>(res);
   if (!res.ok) {
-    throw new Error(`Failed to load task ${taskId}`);
+    throw new Error(extractErrorMessage(res, data, rawText, `Failed to load task ${taskId}`));
   }
-
-  return res.json();
+  if (!isJson || !data) {
+    throw new Error(`Unexpected non-JSON response (HTTP ${res.status})`);
+  }
+  return data;
 }
 
 export async function fetchRecentTasks(limit: number = 20): Promise<TaskRecord[]> {
@@ -92,7 +117,8 @@ export async function fetchRecentTasks(limit: number = 20): Promise<TaskRecord[]
       credentials: "include",
     });
     if (!res.ok) return [];
-    return await res.json();
+    const { data, isJson } = await parseJsonSafe<TaskRecord[]>(res);
+    return isJson && Array.isArray(data) ? data : [];
   } catch {
     return [];
   }
@@ -106,7 +132,8 @@ export async function fetchRecentConversations(limit: number = 20): Promise<Conv
       credentials: "include",
     });
     if (!res.ok) return [];
-    return await res.json();
+    const { data, isJson } = await parseJsonSafe<ConversationRecord[]>(res);
+    return isJson && Array.isArray(data) ? data : [];
   } catch {
     return [];
   }
@@ -120,7 +147,8 @@ export async function fetchConversationMessages(conversationId: string): Promise
       credentials: "include",
     });
     if (!res.ok) return [];
-    return await res.json();
+    const { data, isJson } = await parseJsonSafe<MessageRecord[]>(res);
+    return isJson && Array.isArray(data) ? data : [];
   } catch {
     return [];
   }
@@ -134,10 +162,14 @@ export async function createConversation(title: string): Promise<ConversationRec
     credentials: "include",
     body: JSON.stringify({ title: title.trim() }),
   });
+  const { data, rawText, isJson } = await parseJsonSafe<ConversationRecord>(res);
   if (!res.ok) {
-    throw new Error("Failed to create conversation.");
+    throw new Error(extractErrorMessage(res, data, rawText, "Failed to create conversation."));
   }
-  return res.json();
+  if (!isJson || !data) {
+    throw new Error(`Unexpected non-JSON response (HTTP ${res.status})`);
+  }
+  return data;
 }
 
 export async function renameConversation(id: string, title: string): Promise<ConversationRecord> {
@@ -148,10 +180,14 @@ export async function renameConversation(id: string, title: string): Promise<Con
     credentials: "include",
     body: JSON.stringify({ title: title.trim() }),
   });
+  const { data, rawText, isJson } = await parseJsonSafe<ConversationRecord>(res);
   if (!res.ok) {
-    throw new Error("Failed to rename conversation.");
+    throw new Error(extractErrorMessage(res, data, rawText, "Failed to rename conversation."));
   }
-  return res.json();
+  if (!isJson || !data) {
+    throw new Error(`Unexpected non-JSON response (HTTP ${res.status})`);
+  }
+  return data;
 }
 
 export async function deleteConversation(id: string): Promise<void> {
@@ -162,6 +198,7 @@ export async function deleteConversation(id: string): Promise<void> {
     credentials: "include",
   });
   if (!res.ok) {
-    throw new Error("Failed to delete conversation.");
+    const { data, rawText } = await parseJsonSafe(res);
+    throw new Error(extractErrorMessage(res, data, rawText, "Failed to delete conversation."));
   }
 }

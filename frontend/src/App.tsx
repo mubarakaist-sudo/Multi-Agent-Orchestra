@@ -33,7 +33,13 @@ const CONV_STORAGE_KEY = "mao_active_conv_id";
 
 function getInitialAuthView(): AuthView {
   const path = window.location.pathname.toLowerCase();
-  if (path.includes("reset-password")) return "reset_password";
+  const params = new URLSearchParams(window.location.search);
+  if (
+    path.includes("reset-password") ||
+    (params.get("mode") === "resetPassword" && (params.has("oobCode") || params.has("token")))
+  ) {
+    return "reset_password";
+  }
   return "login";
 }
 
@@ -101,34 +107,49 @@ const WorkspaceApp: React.FC = () => {
     setActiveConversationId(null); // clear any existing conversation context
   };
 
-  const handleTaskDispatched = (taskId: string) => {
-    setActiveTaskId(taskId);
-    setTaskScreen("active");
+  const handleTaskDispatched = (task: TaskRecord) => {
+    setActiveTaskId(task.task_id);
+    if (task.conversation_id) {
+      setActiveConversationId(task.conversation_id);
+    }
     setActiveTab("workspace");
-    // fetch task to get its conversation_id and store it
-    fetchTask(taskId).then((t) => {
-      if (t?.conversation_id) {
-        setActiveConversationId(t.conversation_id);
-        loadConversations();
-      }
-    }).catch((err) => {
-      console.error("Failed to fetch task after dispatch:", err);
+    if (task.status === "completed") {
+      setSelectedTask(task);
+      setTaskScreen("completed");
       loadConversations();
-    });
+    } else if (task.status === "failed" || task.status === "cancelled") {
+      setSelectedTask(task);
+      setTaskScreen("failed");
+      loadConversations();
+    } else {
+      setTaskScreen("active");
+      loadConversations();
+    }
   };
 
-  const handleTaskCompleted = (task: TaskRecord) => {
-    setSelectedTask(task);
-    setTaskScreen("completed");
-    setActiveConversationId(task.conversation_id);
-    loadConversations();
-  };
+  const handleTaskCompleted = useCallback(
+    (task: TaskRecord) => {
+      setSelectedTask(task);
+      setTaskScreen("completed");
+      if (task.conversation_id) {
+        setActiveConversationId(task.conversation_id);
+      }
+      loadConversations();
+    },
+    [loadConversations]
+  );
 
-  const handleTaskFailed = (task: TaskRecord) => {
-    setSelectedTask(task);
-    setTaskScreen("failed");
-    loadConversations();
-  };
+  const handleTaskFailed = useCallback(
+    (task: TaskRecord) => {
+      setSelectedTask(task);
+      setTaskScreen("failed");
+      if (task.conversation_id) {
+        setActiveConversationId(task.conversation_id);
+      }
+      loadConversations();
+    },
+    [loadConversations]
+  );
 
   const handleSelectTask = async (taskId: string) => {
     try {
@@ -275,7 +296,7 @@ const WorkspaceApp: React.FC = () => {
         isOpen={searchOpen}
         onClose={() => setSearchOpen(false)}
         onSelectTask={handleSelectTask}
-        onSelectConversation={() => setActiveTab("conversations")}
+        onSelectConversation={handleSelectConversation}
       />
     </div>
   );
@@ -314,6 +335,17 @@ const AppContent: React.FC = () => {
     );
   }
 
+  if (currentView === "reset_password") {
+    return (
+      <ResetPassword
+        onNavigateToLogin={() => {
+          window.history.replaceState({}, "", "/");
+          setCurrentView("login");
+        }}
+      />
+    );
+  }
+
   if (user) {
     return <WorkspaceApp />;
   }
@@ -340,9 +372,6 @@ const AppContent: React.FC = () => {
 
     case "forgot_password":
       return <ForgotPassword onNavigateToLogin={() => setCurrentView("login")} />;
-
-    case "reset_password":
-      return <ResetPassword onNavigateToLogin={() => setCurrentView("login")} />;
 
     case "login":
     default:

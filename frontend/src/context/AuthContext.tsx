@@ -4,6 +4,8 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendEmailVerification,
+  sendPasswordResetEmail,
+  confirmPasswordReset,
   signOut,
   User as FirebaseUser,
 } from "firebase/auth";
@@ -13,8 +15,6 @@ import {
   RegisterPayload,
   LoginPayload,
   ResetPasswordPayload,
-  apiForgotPassword,
-  apiResetPassword,
   ApiResponse,
 } from "../services/authApi";
 
@@ -148,12 +148,53 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
   };
 
-  const forgotPassword = async (email: string) => {
-    return apiForgotPassword({ email });
+  const forgotPassword = async (email: string): Promise<ApiResponse<{ message: string }>> => {
+    try {
+      await sendPasswordResetEmail(auth, email);
+      return {
+        success: true,
+        statusCode: 200,
+        data: { message: "If an account exists for this email, a password reset link has been sent." },
+      };
+    } catch (err: any) {
+      const code = err?.code || "";
+      if (code === "auth/user-not-found") {
+        // Avoid email enumeration while keeping UX consistent
+        return {
+          success: true,
+          statusCode: 200,
+          data: { message: "If an account exists for this email, a password reset link has been sent." },
+        };
+      }
+      return {
+        success: false,
+        statusCode: 400,
+        error: err?.message || "Failed to send password reset email.",
+      };
+    }
   };
 
-  const resetPassword = async (payload: ResetPasswordPayload) => {
-    return apiResetPassword(payload);
+  const resetPassword = async (payload: ResetPasswordPayload): Promise<ApiResponse<{ message: string }>> => {
+    try {
+      await confirmPasswordReset(auth, payload.token, payload.new_password);
+      try {
+        await signOut(auth);
+      } catch {
+        // Ignore signOut errors during post-reset cleanup
+      }
+      setUser(null);
+      return {
+        success: true,
+        statusCode: 200,
+        data: { message: "Password has been reset successfully." },
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        statusCode: 400,
+        error: err?.message || "Failed to reset password. The link may have expired or was already used.",
+      };
+    }
   };
 
   return (

@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getAnalytics } from "firebase/analytics";
+import { Analytics, getAnalytics, isSupported } from "firebase/analytics";
 import { getAuth } from "firebase/auth";
 
 const firebaseConfig = {
@@ -13,5 +13,23 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-export const analytics = typeof window !== "undefined" ? getAnalytics(app) : null;
+
+let analyticsInstance: Analytics | null = null;
+if (typeof window !== "undefined" && firebaseConfig.measurementId && firebaseConfig.appId) {
+  isSupported()
+    .then((supported) => {
+      if (supported) {
+        try {
+          analyticsInstance = getAnalytics(app);
+        } catch {
+          analyticsInstance = null;
+        }
+      }
+    })
+    .catch(() => {
+      analyticsInstance = null;
+    });
+}
+
+export { analyticsInstance as analytics };
 export const auth = getAuth(app);

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { fetchTask, TaskRecord } from "../../services/tasksApi";
 
 interface ActiveTaskViewProps {
@@ -16,51 +16,119 @@ export const ActiveTaskView: React.FC<ActiveTaskViewProps> = ({
 }) => {
   const [task, setTask] = useState<TaskRecord | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [pollError, setPollError] = useState<string | null>(null);
+
+  const onTaskCompletedRef = useRef(onTaskCompleted);
+  const onTaskFailedRef = useRef(onTaskFailed);
+  useEffect(() => {
+    onTaskCompletedRef.current = onTaskCompleted;
+  }, [onTaskCompleted]);
+  useEffect(() => {
+    onTaskFailedRef.current = onTaskFailed;
+  }, [onTaskFailed]);
 
   useEffect(() => {
-    let timer = setInterval(() => {
+    setElapsedSeconds(0);
+    const timer = setInterval(() => {
       setElapsedSeconds((s) => s + 1);
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [taskId]);
 
   useEffect(() => {
     let isMounted = true;
+    let terminalReached = false;
+    let consecutiveFailures = 0;
+    let interval: ReturnType<typeof setInterval> | null = null;
+
+    setTask(null);
+    setPollError(null);
 
     const poll = async () => {
+      if (terminalReached) return;
       try {
         const data = await fetchTask(taskId);
-        if (!isMounted) return;
+        if (!isMounted || terminalReached) return;
+        consecutiveFailures = 0;
+        setPollError(null);
         setTask(data);
 
         if (data.status === "completed") {
-          onTaskCompleted(data);
-        } else if (data.status === "failed") {
-          onTaskFailed(data);
+          terminalReached = true;
+          if (interval) clearInterval(interval);
+          onTaskCompletedRef.current(data);
+        } else if (data.status === "failed" || data.status === "cancelled") {
+          terminalReached = true;
+          if (interval) clearInterval(interval);
+          onTaskFailedRef.current(data);
         }
       } catch (err) {
+        if (!isMounted || terminalReached) return;
+        consecutiveFailures += 1;
         console.error("Task poll error:", err);
+        if (consecutiveFailures >= 3) {
+          setPollError(
+            err instanceof Error
+              ? err.message
+              : "Unable to reach task status endpoint. Retrying..."
+          );
+        }
       }
     };
 
     poll();
-    const interval = setInterval(poll, 1500);
+    interval = setInterval(poll, 1500);
     return () => {
       isMounted = false;
-      clearInterval(interval);
+      terminalReached = true;
+      if (interval) clearInterval(interval);
     };
-  }, [taskId, onTaskCompleted, onTaskFailed]);
+  }, [taskId]);
 
-  // Derive actual stage from persisted backend execution events / status
+  // Derive actual active step (1..5) from persisted backend execution events / status
   const stage = task?.current_stage;
+  const isFailed =
+    task?.status === "failed" || task?.status === "cancelled" || stage === "error_handler";
   const currentStage =
     task?.status === "completed" || stage === "persist"
+      ? 6
+      : stage === "verifier"
+      ? 5
+      : stage === "executor"
+      ? 4
+      : stage === "planner"
       ? 3
-      : stage === "executor" || stage === "verifier"
+      : stage === "intake"
       ? 2
-      : stage === "intake" || stage === "planner"
-      ? 1
-      : 0;
+      : 1;
+
+  const stages = [
+    {
+      step: 1,
+      title: "1. Understanding your request",
+      desc: "Analyzed task goals, context parameters, and desired outputs.",
+    },
+    {
+      step: 2,
+      title: "2. Planning the work",
+      desc: "Formulated step-by-step strategy and structured execution instructions.",
+    },
+    {
+      step: 3,
+      title: "3. Working on your task",
+      desc: "Generating comprehensive synthesis and formulating recommendations.",
+    },
+    {
+      step: 4,
+      title: "4. Reviewing the result",
+      desc: "Verifying structural integrity, completeness, and consistency.",
+    },
+    {
+      step: 5,
+      title: "5. Ready",
+      desc: "Finalizing synthesized report for review.",
+    },
+  ];
 
   return (
     <div className="flex flex-col w-full pb-space-2xl">
@@ -90,13 +158,20 @@ export const ActiveTaskView: React.FC<ActiveTaskViewProps> = ({
                 <h1 className="text-[18px] font-semibold text-on-surface tracking-tight truncate max-w-[500px]">
                   {task?.goal || "Processing your request..."}
                 </h1>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-mono text-[11px]">
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
-                  </span>
-                  <span>In Progress</span>
-                </div>
+                {isFailed ? (
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-error/10 text-error font-mono text-[11px]">
+                    <span className="inline-flex rounded-full h-2 w-2 bg-error" />
+                    <span>Interrupted</span>
+                  </div>
+                ) : (
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-mono text-[11px]">
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
+                    </span>
+                    <span>In Progress</span>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -117,6 +192,13 @@ export const ActiveTaskView: React.FC<ActiveTaskViewProps> = ({
 
         {/* Main Workspace Stream */}
         <div className="max-w-[840px] w-full mx-auto px-space-md py-space-xl flex flex-col gap-space-lg">
+          {pollError && (
+            <div className="px-space-md py-space-sm rounded-xl bg-error/10 border border-error/30 text-error text-[13px] flex items-center gap-2">
+              <span className="material-symbols-outlined text-[18px]">warning</span>
+              <span>Status check warning: {pollError}</span>
+            </div>
+          )}
+
           {/* User Request Card */}
           <div className="flex flex-col gap-space-xs">
             <div className="flex items-center justify-between px-space-xs">
@@ -146,132 +228,101 @@ export const ActiveTaskView: React.FC<ActiveTaskViewProps> = ({
                 </span>
               </div>
               <div className="flex items-center gap-2 text-on-surface-variant text-[11px]">
-                <span className="w-2 h-2 rounded-full bg-secondary animate-pulse" />
-                <span>Working actively</span>
+                {isFailed ? (
+                  <>
+                    <span className="w-2 h-2 rounded-full bg-error" />
+                    <span className="text-error">Interrupted</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="w-2 h-2 rounded-full bg-secondary animate-pulse" />
+                    <span>Working actively</span>
+                  </>
+                )}
               </div>
             </div>
 
             <div className="bg-surface-container-low rounded-xl p-space-lg flex flex-col gap-space-md shadow-sm border border-[#30323D]/40">
               <p className="text-[14px] text-on-surface">
-                I'm coordinating the agents on your request. Here is the active progress:
+                {isFailed
+                  ? task?.error_message || "Task execution was interrupted."
+                  : "I'm coordinating the agents on your request. Here is the active progress:"}
               </p>
 
               {/* 5-Stage Humanized Progress Timeline */}
               <div className="flex flex-col gap-space-sm pt-space-xs">
-                {/* Stage 1 */}
-                <div className="relative flex items-start gap-space-md">
-                  <div className="absolute left-3.5 top-7 bottom-0 w-0.5 bg-surface-container-highest -mb-2" />
-                  <div className="relative z-10 w-7 h-7 rounded-full bg-secondary-container/20 text-secondary flex items-center justify-center shrink-0">
-                    <span className="material-symbols-outlined text-[17px]">check_circle</span>
-                  </div>
-                  <div className="flex flex-col gap-0.5 pt-0.5 min-w-0">
-                    <div className="flex items-center gap-space-xs">
-                      <span className="text-[13px] text-on-surface font-medium">
-                        1. Understanding your request
-                      </span>
-                      <span className="text-[11px] text-secondary font-mono">Completed</span>
-                    </div>
-                    <p className="text-[12px] text-on-surface-variant">
-                      Analyzed task goals, context parameters, and desired outputs.
-                    </p>
-                  </div>
-                </div>
+                {stages.map((item, idx) => {
+                  const isCompleted = !isFailed && currentStage > item.step;
+                  const isActive = !isFailed && currentStage === item.step;
+                  const isLast = idx === stages.length - 1;
 
-                {/* Stage 2 */}
-                <div className="relative flex items-start gap-space-md">
-                  <div className="absolute left-3.5 top-7 bottom-0 w-0.5 bg-surface-container-highest -mb-2" />
-                  <div
-                    className={`relative z-10 w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
-                      currentStage >= 2
-                        ? "bg-secondary-container/20 text-secondary"
-                        : "bg-surface-container-highest text-outline"
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[17px]">
-                      {currentStage >= 2 ? "check_circle" : "radio_button_unchecked"}
-                    </span>
-                  </div>
-                  <div className="flex flex-col gap-0.5 pt-0.5 min-w-0">
-                    <div className="flex items-center gap-space-xs">
-                      <span className="text-[13px] text-on-surface font-medium">
-                        2. Planning the work
-                      </span>
-                      <span
-                        className={`text-[11px] font-mono ${
-                          currentStage >= 2 ? "text-secondary" : "text-outline"
+                  return (
+                    <div key={item.step} className="relative flex items-start gap-space-md">
+                      {!isLast && (
+                        <div className="absolute left-3.5 top-7 bottom-0 w-0.5 bg-surface-container-highest -mb-2" />
+                      )}
+                      <div
+                        className={`relative z-10 w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                          isCompleted
+                            ? "bg-secondary-container/20 text-secondary"
+                            : isActive
+                            ? "bg-primary/20 text-primary ring-4 ring-primary/10"
+                            : "bg-surface-container-highest text-outline"
                         }`}
                       >
-                        {currentStage >= 2 ? "Completed" : "In Progress"}
-                      </span>
-                    </div>
-                    <p className="text-[12px] text-on-surface-variant">
-                      Formulated step-by-step strategy and structured execution instructions.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Stage 3 */}
-                <div className="relative flex items-start gap-space-md">
-                  <div className="absolute left-3.5 top-7 bottom-0 w-0.5 bg-surface-container-highest -mb-2" />
-                  <div className="relative z-10 w-7 h-7 rounded-full bg-primary/20 text-primary flex items-center justify-center shrink-0 ring-4 ring-primary/10">
-                    <span className="material-symbols-outlined text-[18px] animate-spin">
-                      autorenew
-                    </span>
-                  </div>
-                  <div className="flex flex-col gap-space-xs pt-0.5 w-full min-w-0">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-space-xs">
-                        <span className="text-[13px] text-on-surface font-semibold">
-                          3. Working on your task
-                        </span>
-                        <span className="text-[10px] text-primary px-1.5 py-0.5 rounded bg-primary/10 font-mono">
-                          Active now
+                        <span
+                          className={`material-symbols-outlined ${
+                            isActive ? "text-[18px] animate-spin" : "text-[17px]"
+                          }`}
+                        >
+                          {isCompleted
+                            ? "check_circle"
+                            : isActive
+                            ? "autorenew"
+                            : "radio_button_unchecked"}
                         </span>
                       </div>
-                      <span className="text-[11px] text-on-surface-variant font-mono">
-                        Step 3 of 5
-                      </span>
+
+                      <div className="flex flex-col gap-0.5 pt-0.5 w-full min-w-0">
+                        <div className="flex items-center justify-between gap-space-xs">
+                          <div className="flex items-center gap-space-xs">
+                            <span
+                              className={`text-[13px] font-medium ${
+                                isCompleted || isActive ? "text-on-surface" : "text-on-surface-variant"
+                              } ${isActive ? "font-semibold" : ""}`}
+                            >
+                              {item.title}
+                            </span>
+                            {isCompleted && (
+                              <span className="text-[11px] text-secondary font-mono">Completed</span>
+                            )}
+                            {isActive && (
+                              <span className="text-[10px] text-primary px-1.5 py-0.5 rounded bg-primary/10 font-mono">
+                                Active now
+                              </span>
+                            )}
+                          </div>
+                          {isActive && (
+                            <span className="text-[11px] text-on-surface-variant font-mono">
+                              Step {item.step} of {stages.length}
+                            </span>
+                          )}
+                        </div>
+                        <p
+                          className={`text-[12px] ${
+                            isActive
+                              ? "text-on-surface"
+                              : isCompleted
+                              ? "text-on-surface-variant"
+                              : "text-outline"
+                          }`}
+                        >
+                          {item.desc}
+                        </p>
+                      </div>
                     </div>
-                    <p className="text-[12px] text-on-surface">
-                      Generating comprehensive synthesis and formulating recommendations.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Stage 4 */}
-                <div className="relative flex items-start gap-space-md">
-                  <div className="absolute left-3.5 top-7 bottom-0 w-0.5 bg-surface-container-highest -mb-2" />
-                  <div className="relative z-10 w-7 h-7 rounded-full bg-surface-container-highest text-outline flex items-center justify-center shrink-0">
-                    <span className="material-symbols-outlined text-[17px]">
-                      radio_button_unchecked
-                    </span>
-                  </div>
-                  <div className="flex flex-col gap-0.5 pt-0.5 min-w-0">
-                    <span className="text-[13px] text-on-surface-variant font-medium">
-                      4. Reviewing the result
-                    </span>
-                    <p className="text-[12px] text-outline">
-                      Verifying structural integrity, completeness, and consistency.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Stage 5 */}
-                <div className="relative flex items-start gap-space-md">
-                  <div className="relative z-10 w-7 h-7 rounded-full bg-surface-container-highest text-outline flex items-center justify-center shrink-0">
-                    <span className="material-symbols-outlined text-[17px]">
-                      radio_button_unchecked
-                    </span>
-                  </div>
-                  <div className="flex flex-col gap-0.5 pt-0.5 min-w-0">
-                    <span className="text-[13px] text-on-surface-variant font-medium">
-                      5. Ready
-                    </span>
-                    <p className="text-[12px] text-outline">
-                      Finalizing synthesized report for review.
-                    </p>
-                  </div>
-                </div>
+                  );
+                })}
               </div>
             </div>
           </div>

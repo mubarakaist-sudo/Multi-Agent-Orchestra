@@ -33,9 +33,10 @@ async def list_conversations(
     current_user: dict = Depends(get_current_user),
 ):
     try:
+        await mongo_manager.ensure_connected()
         db = mongo_manager.get_database()
     except Exception as exc:
-        logger.error("Failed to acquire database connection: %s", exc)
+        logger.error("Failed to acquire database connection: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Database service is temporarily unavailable.",
@@ -75,9 +76,10 @@ async def create_conversation(
     current_user: dict = Depends(get_current_user),
 ):
     try:
+        await mongo_manager.ensure_connected()
         db = mongo_manager.get_database()
     except Exception as exc:
-        logger.error("Failed to acquire database connection: %s", exc)
+        logger.error("Failed to acquire database connection: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Database service is temporarily unavailable.",
@@ -105,8 +107,10 @@ async def get_conversation(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found.")
 
     try:
+        await mongo_manager.ensure_connected()
         db = mongo_manager.get_database()
-    except Exception:
+    except Exception as exc:
+        logger.error("Failed to acquire database connection: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Database service is temporarily unavailable.",
@@ -138,8 +142,10 @@ async def rename_conversation(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found.")
 
     try:
+        await mongo_manager.ensure_connected()
         db = mongo_manager.get_database()
-    except Exception:
+    except Exception as exc:
+        logger.error("Failed to acquire database connection: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Database service is temporarily unavailable.",
@@ -170,8 +176,10 @@ async def delete_conversation(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found.")
 
     try:
+        await mongo_manager.ensure_connected()
         db = mongo_manager.get_database()
-    except Exception:
+    except Exception as exc:
+        logger.error("Failed to acquire database connection: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Database service is temporarily unavailable.",
@@ -198,8 +206,10 @@ async def get_conversation_messages(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found.")
 
     try:
+        await mongo_manager.ensure_connected()
         db = mongo_manager.get_database()
-    except Exception:
+    except Exception as exc:
+        logger.error("Failed to acquire database connection: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Database service is temporarily unavailable.",

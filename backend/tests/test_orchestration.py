@@ -387,7 +387,47 @@ async def test_o14_mongodb_write_failure_in_persist():
 
     assert final_state["status"] == "failed"
     assert "persistence error" in final_state["error_message"].lower()
-    print("PASS: O-14 MongoDB write failure in persist node routes to failed")
+    task_repo.update_status.assert_any_await(
+        task_id=final_state["task_id"],
+        status="failed",
+        error_message="Internal persistence error.",
+    )
+    assert any(
+        e["component"] == "error_handler" and e["status"] == "failed"
+        for e in event_repo.events_log
+    )
+    print("PASS: O-14 MongoDB write failure in persist node routes to error_handler and marks task failed")
+
+
+async def test_o17_intake_db_failure_skips_llm_and_routes_to_error_handler():
+    """O-17: intake_node DB failure skips LLM calls and routes to error_handler marking task failed."""
+    task_repo, msg_repo, event_repo = _create_mock_repos()
+
+    async def update_status_side_effect(task_id, status, **kwargs):
+        if status == "running":
+            raise RuntimeError("DB write timeout")
+        return True
+
+    task_repo.update_status = AsyncMock(side_effect=update_status_side_effect)
+    provider = MagicMock(spec=ModelProvider)
+    provider.generate = AsyncMock()
+
+    workflow = build_workflow(provider, task_repo, msg_repo, event_repo)
+    final_state = await workflow.ainvoke(_create_base_state())
+
+    assert provider.generate.await_count == 0
+    assert final_state["status"] == "failed"
+    assert final_state["error_message"] == "Database failure during task intake."
+    task_repo.update_status.assert_any_await(
+        task_id=final_state["task_id"],
+        status="failed",
+        error_message="Database failure during task intake.",
+    )
+    assert any(
+        e["component"] == "error_handler" and e["status"] == "failed"
+        for e in event_repo.events_log
+    )
+    print("PASS: O-17 intake DB failure skips LLM and routes to error_handler")
 
 
 async def test_o15_status_transitions_in_order():
@@ -451,7 +491,8 @@ async def run_all_orchestration_tests():
     await test_o14_mongodb_write_failure_in_persist()
     await test_o15_status_transitions_in_order()
     await test_o16_monotonic_events_logged()
-    print("=== ALL 16 ORCHESTRATION TESTS PASSED SUCCESSFULLY! ===")
+    await test_o17_intake_db_failure_skips_llm_and_routes_to_error_handler()
+    print("=== ALL 17 ORCHESTRATION TESTS PASSED SUCCESSFULLY! ===")
 
 
 if __name__ == "__main__":

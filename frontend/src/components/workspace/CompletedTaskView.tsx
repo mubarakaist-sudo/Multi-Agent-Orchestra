@@ -8,7 +8,7 @@ import {
 
 interface CompletedTaskViewProps {
   task: TaskRecord;
-  onFollowUpDispatched: (taskId: string) => void;
+  onFollowUpDispatched: (task: TaskRecord) => void;
   onNewTask: () => void;
   onBackToWorkspace: () => void;
 }
@@ -46,7 +46,7 @@ export const CompletedTaskView: React.FC<CompletedTaskViewProps> = ({
 
   const handleCopy = () => {
     if (task.result) {
-      navigator.clipboard.writeText(task.result);
+      navigator.clipboard?.writeText(task.result)?.catch(() => {});
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
@@ -62,7 +62,7 @@ export const CompletedTaskView: React.FC<CompletedTaskViewProps> = ({
     try {
       const nextTask = await submitTask(trimmed, task.conversation_id);
       setFollowUpPrompt("");
-      onFollowUpDispatched(nextTask.task_id);
+      onFollowUpDispatched(nextTask);
     } catch (err: any) {
       setSubmitError(err?.message || "Failed to send follow-up prompt. Please try again.");
     } finally {

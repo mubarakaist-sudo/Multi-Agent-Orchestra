@@ -20,7 +20,7 @@ export const ResetPassword: React.FC<ResetPasswordProps> = ({ onNavigateToLogin 
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const urlToken = params.get("token");
+    const urlToken = params.get("oobCode") || params.get("token");
     if (urlToken) {
       setToken(urlToken);
     } else {

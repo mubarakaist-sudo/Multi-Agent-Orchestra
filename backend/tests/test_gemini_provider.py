@@ -3,8 +3,11 @@
 These tests run completely offline and do NOT require a real Gemini API key.
 """
 import asyncio
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
 import os
 import sys
+import threading
 from unittest.mock import AsyncMock, MagicMock, patch
 
 # Ensure backend directory is on sys.path
@@ -193,6 +196,97 @@ async def test_client_lifecycle_close():
     assert provider._client is None
 
 
+def test_cross_loop_keepalive_rebind_and_mock_preservation():
+    """Verify GeminiProvider cleanly rebinds genai.Client across closed loops with HTTP/1.1 keep-alive and preserves MagicMock."""
+
+    class _KeepAliveGeminiHandler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            if length:
+                self.rfile.read(length)
+            body = json.dumps({
+                "candidates": [
+                    {
+                        "content": {"role": "model", "parts": [{"text": "ok"}]},
+                        "finishReason": "STOP",
+                    }
+                ]
+            }).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "keep-alive")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format, *args):
+            return
+
+    class _DaemonThreadingHTTPServer(ThreadingHTTPServer):
+        daemon_threads = True
+
+    server = _DaemonThreadingHTTPServer(("127.0.0.1", 0), _KeepAliveGeminiHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    RealHttpOptions = types.HttpOptions
+
+    def _local_http_options(*args, **kwargs):
+        kwargs.setdefault("base_url", f"http://127.0.0.1:{port}")
+        return RealHttpOptions(*args, **kwargs)
+
+    provider = GeminiProvider(api_key="test-cross-loop-key", model_name="gemini-2.5-flash")
+    messages = [ChatMessage(role=MessageRole.USER, content="ping")]
+
+    try:
+        with patch("app.providers.gemini.types.HttpOptions", side_effect=_local_http_options):
+            loop1 = asyncio.new_event_loop()
+            try:
+                res1 = loop1.run_until_complete(provider.generate(messages))
+                assert res1.content == "ok"
+                client1 = provider._client
+                assert client1 is not None
+                pool = client1._api_client._async_httpx_client._transport._pool
+                assert len(pool.connections) == 1
+            finally:
+                loop1.close()
+
+            async def _run_on_loop2():
+                res2 = await provider.generate(messages)
+                assert res2.content == "ok"
+                client2 = provider._client
+                assert client2 is not None and client2 is not client1
+                await provider.close()
+                assert provider._client is None
+
+            asyncio.run(_run_on_loop2())
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    # Verify MagicMock injected _client is NOT overwritten by startup() / generate()
+    mock_provider = GeminiProvider(api_key="test-mock-key", model_name="gemini-2.5-flash")
+    mock_resp = MagicMock()
+    mock_resp.text = "mocked-ok"
+    mock_resp.candidates = [MagicMock(finish_reason="STOP")]
+    mock_resp.usage_metadata = None
+    injected_mock = MagicMock()
+    injected_mock.aio.models.generate_content = AsyncMock(return_value=mock_resp)
+    mock_provider._client = injected_mock
+
+    async def _verify_mock_preserved():
+        await mock_provider.startup()
+        assert mock_provider._client is injected_mock
+        out = await mock_provider.generate(messages)
+        assert out.content == "mocked-ok"
+        assert mock_provider._client is injected_mock
+
+    asyncio.run(_verify_mock_preserved())
+
+
 async def run_all_tests():
     """Runner script for direct python execution."""
     print("Running automated offline GeminiProvider tests...")
@@ -204,8 +298,10 @@ async def run_all_tests():
     await test_timeout_error_mapping()
     await test_health_check_zero_quota()
     await test_client_lifecycle_close()
-    print("ALL 8 AUTOMATED OFFLINE UNIT TESTS PASSED!")
+    print("ALL 8 ASYNC AUTOMATED OFFLINE UNIT TESTS PASSED!")
 
 
 if __name__ == "__main__":
     asyncio.run(run_all_tests())
+    test_cross_loop_keepalive_rebind_and_mock_preservation()
+    print("ALL 9 AUTOMATED OFFLINE UNIT TESTS PASSED!")

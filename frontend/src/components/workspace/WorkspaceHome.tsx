@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { submitTask, fetchRecentTasks, TaskRecord } from "../../services/tasksApi";
 
 interface WorkspaceHomeProps {
-  onTaskDispatched: (taskId: string) => void;
+  onTaskDispatched: (task: TaskRecord) => void;
   onSelectTask: (taskId: string) => void;
   onViewAllTasks: () => void;
   activeConversationId?: string | null;
@@ -30,7 +30,7 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
 
     try {
       const task = await submitTask(prompt.trim(), activeConversationId ?? undefined);
-      onTaskDispatched(task.task_id);
+      onTaskDispatched(task);
     } catch (err: any) {
       setError(err.message || "Failed to start task. Please try again.");
       setSubmitting(false);

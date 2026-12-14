@@ -10,7 +10,7 @@ interface GlobalSearchModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectTask: (taskId: string) => void;
-  onSelectConversation: () => void;
+  onSelectConversation: (convId: string) => void;
 }
 
 export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
@@ -140,7 +140,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                       key={c.id}
                       type="button"
                       onClick={() => {
-                        onSelectConversation();
+                        onSelectConversation(c.id);
                         onClose();
                       }}
                       className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-surface-container-high text-left transition-colors"

@@ -1,6 +1,7 @@
 """API routes for task creation, lifecycle tracking, and background dispatch."""
 from datetime import datetime, timezone
 import logging
+import os
 from typing import Any, Optional
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -9,7 +10,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from app.api.deps import get_current_user
 
 from app.core.config import settings
-from app.db.mongodb import mongo_manager
+from app.db.mongodb import mongo_manager, sanitize_db_error
 from app.db.repositories.conversations import ConversationRepository
 from app.db.repositories.tasks import TaskRepository
 from app.db.repositories.messages import MessageRepository
@@ -38,7 +39,7 @@ async def run_workflow_background(
         await workflow.ainvoke(initial_state)
         logger.info("Background runner: workflow execution completed for task %s", task_id)
     except Exception as exc:
-        logger.error("Unhandled exception in background workflow for task %s: %s", task_id, exc, exc_info=True)
+        logger.error("Unhandled exception in background workflow for task %s: %s", task_id, sanitize_db_error(exc))
         try:
             await task_repo.update_status(
                 task_id=task_id,
@@ -46,7 +47,7 @@ async def run_workflow_background(
                 error_message="An unexpected server error occurred during background execution.",
             )
         except Exception as db_exc:
-            logger.critical("Failed to record task failure for %s in DB: %s", task_id, db_exc)
+            logger.critical("Failed to record task failure for %s in DB: %s", task_id, sanitize_db_error(db_exc))
 
 
 @router.post(
@@ -66,9 +67,10 @@ async def create_task(
     asynchronous execution via FastAPI BackgroundTasks, and returns 202 Accepted.
     """
     try:
+        await mongo_manager.ensure_connected()
         db = mongo_manager.get_database()
     except Exception as exc:
-        logger.error("Failed to acquire database connection: %s", exc)
+        logger.error("Failed to acquire database connection: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Database service is temporarily unavailable.",
@@ -143,12 +145,44 @@ async def create_task(
         sequence=0,
     )
 
-    # 4. Resolve compiled workflow graph
-    workflow = getattr(request.app.state, "workflow", None)
-    if workflow is None:
-        workflow = build_workflow(provider, task_repo, msg_repo, event_repo)
+    # 4. Build workflow graph with request-scoped repositories bound to the active loop
+    workflow = build_workflow(provider, task_repo, msg_repo, event_repo)
 
-    # 5. Enqueue background execution
+    # 5. Execute inline on Vercel serverless (BackgroundTasks are frozen after response),
+    # or dispatch asynchronously via FastAPI BackgroundTasks in persistent environments.
+    if os.getenv("VERCEL") == "1":
+        await run_workflow_background(
+            task_id=task_id,
+            initial_state=initial_state,
+            workflow=workflow,
+            task_repo=task_repo,
+        )
+        updated_doc = await task_repo.get_by_id(task_id) or task_doc
+        result_content: Optional[str] = None
+        if updated_doc.get("result_message_id"):
+            msg = await msg_repo.get_by_id(updated_doc["result_message_id"])
+            if msg:
+                result_content = msg.get("content")
+        events = await event_repo.get_by_task_id(task_id)
+        latest_event = events[-1] if events else None
+
+        return TaskResponse(
+            task_id=task_id,
+            conversation_id=conversation_id,
+            status=TaskStatus(updated_doc["status"]),
+            goal=updated_doc["goal"],
+            created_at=updated_doc["created_at"],
+            updated_at=updated_doc.get("updated_at", updated_doc["created_at"]),
+            started_at=updated_doc.get("started_at"),
+            completed_at=updated_doc.get("completed_at"),
+            result=result_content,
+            error_message=updated_doc.get("error_message"),
+            provider=updated_doc.get("provider"),
+            model=updated_doc.get("model"),
+            current_stage=latest_event.get("component") if latest_event else None,
+            stage_summary=latest_event.get("summary") if latest_event else None,
+        )
+
     background_tasks.add_task(
         run_workflow_background,
         task_id=task_id,
@@ -186,9 +220,10 @@ async def list_tasks(
     Returns recent tasks ordered by creation time descending.
     """
     try:
+        await mongo_manager.ensure_connected()
         db = mongo_manager.get_database()
     except Exception as exc:
-        logger.error("Failed to acquire database connection: %s", exc)
+        logger.error("Failed to acquire database connection: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Database service is temporarily unavailable.",
@@ -247,9 +282,10 @@ async def get_task(
         )
 
     try:
+        await mongo_manager.ensure_connected()
         db = mongo_manager.get_database()
     except Exception as exc:
-        logger.error("Failed to acquire database connection: %s", exc)
+        logger.error("Failed to acquire database connection: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Database service is temporarily unavailable.",
