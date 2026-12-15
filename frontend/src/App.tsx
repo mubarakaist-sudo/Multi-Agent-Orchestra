@@ -312,23 +312,23 @@ const AppContent: React.FC = () => {
       <div
         style={{
           minHeight: "100vh",
-          backgroundColor: "#101116",
+          backgroundColor: "#F4F5F2",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          color: "#F4F4F5",
+          color: "#252B29",
           fontFamily: "'Inter', sans-serif",
           gap: "12px",
         }}
       >
         <span
           className="material-symbols-outlined auth-spin"
-          style={{ fontSize: "36px", color: "#7969EF" }}
+          style={{ fontSize: "36px", color: "#547B70" }}
         >
           progress_activity
         </span>
-        <div style={{ fontSize: "14px", color: "#A1A1AA" }}>
+        <div style={{ fontSize: "14px", color: "#68716D" }}>
           Connecting to Multi-Agent Orchestra...
         </div>
       </div>

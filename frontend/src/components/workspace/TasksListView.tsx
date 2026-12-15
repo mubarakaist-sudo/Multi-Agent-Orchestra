@@ -52,7 +52,7 @@ export const TasksListView: React.FC<TasksListViewProps> = ({ onSelectTask, onNe
         </div>
 
         {/* Quick Summary Badges */}
-        <div className="flex items-center gap-space-xs text-[12px] font-mono text-on-surface-variant bg-surface-container-low border border-[#30323D]/50 px-space-md py-space-xs rounded-xl shadow-sm">
+        <div className="flex items-center gap-space-xs text-[12px] font-mono text-on-surface-variant bg-surface-container-low border border-[#E1E5DF]/50 px-space-md py-space-xs rounded-xl shadow-sm">
           <span className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-secondary" /> {completedCount} Completed
           </span>
@@ -65,7 +65,7 @@ export const TasksListView: React.FC<TasksListViewProps> = ({ onSelectTask, onNe
       </div>
 
       {/* Controls Bar: Search & Filter Tabs */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md bg-surface-container-low border border-[#30323D]/50 p-space-sm rounded-xl shadow-sm">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md bg-surface-container-low border border-[#E1E5DF]/50 p-space-sm rounded-xl shadow-sm">
         {/* Search Input */}
         <div className="relative flex-1 max-w-md">
           <span className="material-symbols-outlined absolute left-space-sm top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">
@@ -76,13 +76,13 @@ export const TasksListView: React.FC<TasksListViewProps> = ({ onSelectTask, onNe
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search tasks..."
-            className="w-full bg-surface-container-lowest text-on-surface placeholder:text-outline text-[13px] pl-9 pr-12 py-2 rounded-lg outline-none border border-[#30323D]/40 focus:bg-surface-container-high transition-colors"
+            className="w-full bg-surface-container-lowest text-on-surface placeholder:text-outline text-[13px] pl-9 pr-12 py-2 rounded-lg outline-none border border-[#E1E5DF]/40 focus:bg-surface-container-high transition-colors"
           />
         </div>
 
         {/* Filter Tabs */}
         <div className="flex flex-wrap items-center gap-space-xs">
-          <div className="flex items-center bg-surface-container-lowest p-1 rounded-lg border border-[#30323D]/40">
+          <div className="flex items-center bg-surface-container-lowest p-1 rounded-lg border border-[#E1E5DF]/40">
             <button
               type="button"
               onClick={() => setFilter("all")}
@@ -155,7 +155,7 @@ export const TasksListView: React.FC<TasksListViewProps> = ({ onSelectTask, onNe
         {loading ? (
           <div className="p-8 text-center text-on-surface-variant text-[14px]">Loading tasks...</div>
         ) : filteredTasks.length === 0 ? (
-          <div className="bg-surface-container-low border border-[#30323D]/40 rounded-xl p-12 text-center flex flex-col items-center gap-3">
+          <div className="bg-surface-container-low border border-[#E1E5DF]/40 rounded-xl p-12 text-center flex flex-col items-center gap-3">
             <span className="material-symbols-outlined text-[36px] text-outline">inbox</span>
             <span className="text-[15px] font-medium text-on-surface">No tasks found</span>
             <p className="text-[13px] text-on-surface-variant max-w-sm">
@@ -176,7 +176,7 @@ export const TasksListView: React.FC<TasksListViewProps> = ({ onSelectTask, onNe
             <div
               key={t.task_id}
               onClick={() => onSelectTask(t.task_id)}
-              className="group bg-surface-container-low hover:bg-surface-container p-space-md rounded-xl transition-all duration-150 flex flex-col md:grid md:grid-cols-12 gap-space-xs md:gap-0 items-start md:items-center border border-[#30323D]/40 shadow-sm cursor-pointer"
+              className="group bg-surface-container-low hover:bg-surface-container p-space-md rounded-xl transition-all duration-150 flex flex-col md:grid md:grid-cols-12 gap-space-xs md:gap-0 items-start md:items-center border border-[#E1E5DF]/40 shadow-sm cursor-pointer"
             >
               <div className="col-span-7 md:col-span-6 flex items-center gap-space-sm min-w-0 pr-space-md">
                 <div className="w-8 h-8 rounded-lg bg-surface-container-highest flex items-center justify-center text-primary shrink-0 group-hover:bg-primary-container group-hover:text-on-primary-container transition-colors">
@@ -226,7 +226,7 @@ export const TasksListView: React.FC<TasksListViewProps> = ({ onSelectTask, onNe
               <div className="col-span-2 md:col-span-2 flex items-center justify-end w-full md:w-auto">
                 <button
                   type="button"
-                  className="w-full md:w-auto flex items-center justify-center gap-1 px-space-md py-1.5 bg-surface-container-high hover:bg-primary-container hover:text-on-primary-container text-on-surface text-[12px] font-medium rounded-lg transition-colors border border-[#30323D]/50 shadow-sm"
+                  className="w-full md:w-auto flex items-center justify-center gap-1 px-space-md py-1.5 bg-surface-container-high hover:bg-primary-container hover:text-on-primary-container text-on-surface text-[12px] font-medium rounded-lg transition-colors border border-[#E1E5DF]/50 shadow-sm"
                 >
                   <span>{t.status === "completed" ? "View result" : "View run"}</span>
                   <span className="material-symbols-outlined text-[14px]">arrow_forward</span>

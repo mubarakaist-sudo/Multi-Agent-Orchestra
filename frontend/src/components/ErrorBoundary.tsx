@@ -31,8 +31,8 @@ export class ErrorBoundary extends React.Component<
         <div
           style={{
             minHeight: "100vh",
-            backgroundColor: "#101116",
-            color: "#F4F4F5",
+            backgroundColor: "#F4F5F2",
+            color: "#252B29",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -62,7 +62,7 @@ export class ErrorBoundary extends React.Component<
               marginTop: "8px",
               padding: "10px 18px",
               borderRadius: "8px",
-              backgroundColor: "#7969EF",
+              backgroundColor: "#547B70",
               color: "#FFFFFF",
               border: "none",
               fontSize: "14px",

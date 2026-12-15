@@ -58,7 +58,7 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
       <div className="relative z-10 w-full max-w-[820px] mx-auto flex flex-col items-center">
         {/* Hero / Intro Copy */}
         <div className="text-center flex flex-col items-center gap-space-xs mt-space-md mb-space-xl">
-          <div className="inline-flex items-center gap-space-2xs px-space-sm py-1 rounded-full bg-surface-container-high text-on-surface-variant font-medium text-[12px] mb-space-xs shadow-sm border border-[#30323D]/50">
+          <div className="inline-flex items-center gap-space-2xs px-space-sm py-1 rounded-full bg-surface-container-high text-on-surface-variant font-medium text-[12px] mb-space-xs shadow-sm border border-[#E1E5DF]/50">
             <span className="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse" />
             <span>Ready to assist</span>
           </div>
@@ -73,7 +73,7 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
         </div>
 
         {/* Main Task Composer Card */}
-        <div className="w-full bg-surface-container rounded-xl p-space-md shadow-xl transition-all duration-200 border border-[#30323D] group focus-within:bg-surface-container-high relative">
+        <div className="w-full bg-surface-container rounded-xl p-space-md shadow-xl transition-all duration-200 border border-[#E1E5DF] group focus-within:bg-surface-container-high relative">
           <label className="sr-only" htmlFor="task-input">
             Task instructions
           </label>
@@ -96,7 +96,7 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
           )}
 
           {/* Composer Toolbar */}
-          <div className="flex items-center justify-between pt-space-sm mt-space-xs border-t border-[#30323D]/40">
+          <div className="flex items-center justify-between pt-space-sm mt-space-xs border-t border-[#E1E5DF]/40">
             {/* Attachment Action */}
             <div className="relative">
               <button
@@ -106,7 +106,7 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
               >
                 <span className="material-symbols-outlined text-[18px]">attach_file</span>
                 <span>Attach files or notes</span>
-                <span className="text-[10px] text-outline bg-surface-container-lowest px-1.5 py-0.5 rounded ml-1 border border-[#30323D]">
+                <span className="text-[10px] text-outline bg-surface-container-lowest px-1.5 py-0.5 rounded ml-1 border border-[#E1E5DF]">
                   Coming soon
                 </span>
               </button>
@@ -115,11 +115,11 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
             {/* Submit & Keyboard Hint */}
             <div className="flex items-center gap-space-md">
               <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-outline select-none">
-                <kbd className="px-1.5 py-0.5 rounded bg-surface-container-lowest font-mono text-[10px] text-on-surface-variant border border-[#30323D]">
+                <kbd className="px-1.5 py-0.5 rounded bg-surface-container-lowest font-mono text-[10px] text-on-surface-variant border border-[#E1E5DF]">
                   ⌘ / Ctrl
                 </kbd>
                 <span>+</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-surface-container-lowest font-mono text-[10px] text-on-surface-variant border border-[#30323D]">
+                <kbd className="px-1.5 py-0.5 rounded bg-surface-container-lowest font-mono text-[10px] text-on-surface-variant border border-[#E1E5DF]">
                   Enter
                 </kbd>
                 <span className="ml-1">to dispatch</span>
@@ -159,7 +159,7 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
                   "Research distributed team collaboration best practices and compile actionable recommendations."
                 )
               }
-              className="flex items-start gap-space-sm p-space-md rounded-xl bg-surface-container hover:bg-surface-container-high border border-[#30323D]/50 transition-all text-left shadow-sm hover:shadow-md group cursor-pointer"
+              className="flex items-start gap-space-sm p-space-md rounded-xl bg-surface-container hover:bg-surface-container-high border border-[#E1E5DF]/50 transition-all text-left shadow-sm hover:shadow-md group cursor-pointer"
             >
               <div className="w-10 h-10 rounded-lg bg-surface-container-highest text-primary flex items-center justify-center shrink-0 group-hover:bg-primary-container group-hover:text-on-primary-container transition-colors">
                 <span className="material-symbols-outlined text-[20px]">explore</span>
@@ -182,7 +182,7 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
                   "Summarize this document, extracting all critical decisions, clear action items, and an executive briefing."
                 )
               }
-              className="flex items-start gap-space-sm p-space-md rounded-xl bg-surface-container hover:bg-surface-container-high border border-[#30323D]/50 transition-all text-left shadow-sm hover:shadow-md group cursor-pointer"
+              className="flex items-start gap-space-sm p-space-md rounded-xl bg-surface-container hover:bg-surface-container-high border border-[#E1E5DF]/50 transition-all text-left shadow-sm hover:shadow-md group cursor-pointer"
             >
               <div className="w-10 h-10 rounded-lg bg-surface-container-highest text-tertiary flex items-center justify-center shrink-0 group-hover:bg-tertiary-container group-hover:text-on-tertiary-container transition-colors">
                 <span className="material-symbols-outlined text-[20px]">description</span>
@@ -205,7 +205,7 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
                   "Analyze the provided dataset, identify notable patterns, column summaries, and surface potential anomalies."
                 )
               }
-              className="flex items-start gap-space-sm p-space-md rounded-xl bg-surface-container hover:bg-surface-container-high border border-[#30323D]/50 transition-all text-left shadow-sm hover:shadow-md group cursor-pointer"
+              className="flex items-start gap-space-sm p-space-md rounded-xl bg-surface-container hover:bg-surface-container-high border border-[#E1E5DF]/50 transition-all text-left shadow-sm hover:shadow-md group cursor-pointer"
             >
               <div className="w-10 h-10 rounded-lg bg-surface-container-highest text-secondary flex items-center justify-center shrink-0 group-hover:bg-secondary-container group-hover:text-on-secondary-container transition-colors">
                 <span className="material-symbols-outlined text-[20px]">query_stats</span>
@@ -228,7 +228,7 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
                   "Create an 8-week learning plan for modern product management, tailored to an intermediate engineer."
                 )
               }
-              className="flex items-start gap-space-sm p-space-md rounded-xl bg-surface-container hover:bg-surface-container-high border border-[#30323D]/50 transition-all text-left shadow-sm hover:shadow-md group cursor-pointer"
+              className="flex items-start gap-space-sm p-space-md rounded-xl bg-surface-container hover:bg-surface-container-high border border-[#E1E5DF]/50 transition-all text-left shadow-sm hover:shadow-md group cursor-pointer"
             >
               <div className="w-10 h-10 rounded-lg bg-surface-container-highest text-surface-tint flex items-center justify-center shrink-0 group-hover:bg-primary-container group-hover:text-on-primary-container transition-colors">
                 <span className="material-symbols-outlined text-[20px]">school</span>
@@ -265,7 +265,7 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
               </button>
             </div>
 
-            <div className="flex flex-col gap-1.5 bg-surface-container-low border border-[#30323D]/50 rounded-xl p-space-2xs shadow-sm">
+            <div className="flex flex-col gap-1.5 bg-surface-container-low border border-[#E1E5DF]/50 rounded-xl p-space-2xs shadow-sm">
               {recentTasks.map((t) => (
                 <div
                   key={t.task_id}

@@ -137,7 +137,7 @@ export const ActiveTaskView: React.FC<ActiveTaskViewProps> = ({
         <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[680px] h-64 bg-primary-container/10 blur-[100px] pointer-events-none rounded-full" />
 
         {/* Sub-Header / Action Bar */}
-        <div className="w-full bg-surface-container-lowest/80 backdrop-blur-md px-space-lg py-space-sm border-b border-[#30323D]/40">
+        <div className="w-full bg-surface-container-lowest/80 backdrop-blur-md px-space-lg py-space-sm border-b border-[#E1E5DF]/40">
           <div className="max-w-[840px] mx-auto flex items-center justify-between gap-space-md">
             <div className="flex flex-col gap-1 min-w-0">
               <div className="flex items-center gap-space-xs text-on-surface-variant text-[12px]">
@@ -179,7 +179,7 @@ export const ActiveTaskView: React.FC<ActiveTaskViewProps> = ({
               <button
                 type="button"
                 onClick={onBackToWorkspace}
-                className="flex items-center gap-1.5 px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-[12px] font-medium transition-all border border-[#30323D]/50"
+                className="flex items-center gap-1.5 px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-[12px] font-medium transition-all border border-[#E1E5DF]/50"
               >
                 <span className="material-symbols-outlined text-[16px] text-on-surface-variant">
                   arrow_back
@@ -210,7 +210,7 @@ export const ActiveTaskView: React.FC<ActiveTaskViewProps> = ({
               </div>
             </div>
 
-            <div className="bg-surface-container-low rounded-xl p-space-md shadow-sm border border-[#30323D]/40">
+            <div className="bg-surface-container-low rounded-xl p-space-md shadow-sm border border-[#E1E5DF]/40">
               <p className="text-[15px] text-on-surface leading-relaxed">{task?.goal}</p>
             </div>
           </div>
@@ -242,7 +242,7 @@ export const ActiveTaskView: React.FC<ActiveTaskViewProps> = ({
               </div>
             </div>
 
-            <div className="bg-surface-container-low rounded-xl p-space-lg flex flex-col gap-space-md shadow-sm border border-[#30323D]/40">
+            <div className="bg-surface-container-low rounded-xl p-space-lg flex flex-col gap-space-md shadow-sm border border-[#E1E5DF]/40">
               <p className="text-[14px] text-on-surface">
                 {isFailed
                   ? task?.error_message || "Task execution was interrupted."

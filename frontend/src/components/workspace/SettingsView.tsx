@@ -71,7 +71,7 @@ export const SettingsView: React.FC = () => {
       </div>
 
       {/* Segmented Tab Navigation */}
-      <div className="bg-surface-container-lowest p-1 rounded-xl flex items-center gap-1 w-fit border border-[#30323D]/50">
+      <div className="bg-surface-container-lowest p-1 rounded-xl flex items-center gap-1 w-fit border border-[#E1E5DF]/50">
         <button
           type="button"
           onClick={() => setActiveTab("general")}
@@ -116,7 +116,7 @@ export const SettingsView: React.FC = () => {
       {activeTab === "general" && (
         <section className="flex flex-col gap-space-lg">
           {/* Workspace Details Card */}
-          <div className="bg-surface-container-low rounded-xl p-space-lg flex flex-col gap-space-md border border-[#30323D]/50 shadow-sm">
+          <div className="bg-surface-container-low rounded-xl p-space-lg flex flex-col gap-space-md border border-[#E1E5DF]/50 shadow-sm">
             <div>
               <h2 className="text-[16px] font-semibold text-on-surface">Workspace & Profile</h2>
               <p className="text-[13px] text-on-surface-variant mt-1">
@@ -133,7 +133,7 @@ export const SettingsView: React.FC = () => {
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full bg-surface-container-lowest text-on-surface text-[14px] px-space-md py-2 rounded-lg outline-none border border-[#30323D]/50 focus:border-primary transition-colors"
+                  className="w-full bg-surface-container-lowest text-on-surface text-[14px] px-space-md py-2 rounded-lg outline-none border border-[#E1E5DF]/50 focus:border-primary transition-colors"
                 />
               </div>
 
@@ -145,7 +145,7 @@ export const SettingsView: React.FC = () => {
                   type="email"
                   value={email}
                   disabled
-                  className="w-full bg-surface-container-lowest text-on-surface text-[14px] px-space-md py-2 rounded-lg outline-none border border-[#30323D]/30 opacity-70 cursor-not-allowed"
+                  className="w-full bg-surface-container-lowest text-on-surface text-[14px] px-space-md py-2 rounded-lg outline-none border border-[#E1E5DF]/30 opacity-70 cursor-not-allowed"
                 />
               </div>
             </div>
@@ -163,7 +163,7 @@ export const SettingsView: React.FC = () => {
           </div>
 
           {/* Task Tone */}
-          <div className="bg-surface-container-low rounded-xl p-space-lg flex flex-col gap-space-md border border-[#30323D]/50 shadow-sm">
+          <div className="bg-surface-container-low rounded-xl p-space-lg flex flex-col gap-space-md border border-[#E1E5DF]/50 shadow-sm">
             <div>
               <h2 className="text-[16px] font-semibold text-on-surface">Default Task Tone</h2>
               <p className="text-[13px] text-on-surface-variant mt-1">
@@ -200,7 +200,7 @@ export const SettingsView: React.FC = () => {
                   className={`relative flex flex-col p-space-md rounded-xl transition-colors cursor-pointer border ${
                     tone === option.id
                       ? "bg-surface-container border-primary/50 shadow-sm"
-                      : "bg-surface-container-lowest border-[#30323D]/40 hover:bg-surface-container"
+                      : "bg-surface-container-lowest border-[#E1E5DF]/40 hover:bg-surface-container"
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -222,9 +222,9 @@ export const SettingsView: React.FC = () => {
           </div>
 
           {/* Notifications Card */}
-          <div className="bg-surface-container-low rounded-xl p-space-lg flex items-center justify-between gap-space-md border border-[#30323D]/50 shadow-sm">
+          <div className="bg-surface-container-low rounded-xl p-space-lg flex items-center justify-between gap-space-md border border-[#E1E5DF]/50 shadow-sm">
             <div className="flex items-start gap-space-md">
-              <div className="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary shrink-0 mt-0.5 border border-[#30323D]/40">
+              <div className="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary shrink-0 mt-0.5 border border-[#E1E5DF]/40">
                 <span className="material-symbols-outlined text-[20px]">notifications_active</span>
               </div>
               <div>
@@ -262,7 +262,7 @@ export const SettingsView: React.FC = () => {
       {/* TAB 2: APPEARANCE */}
       {activeTab === "appearance" && (
         <section className="flex flex-col gap-space-lg">
-          <div className="bg-surface-container-low rounded-xl p-space-lg flex flex-col gap-space-md border border-[#30323D]/50 shadow-sm">
+          <div className="bg-surface-container-low rounded-xl p-space-lg flex flex-col gap-space-md border border-[#E1E5DF]/50 shadow-sm">
             <div>
               <h2 className="text-[16px] font-semibold text-on-surface">Interface Theme</h2>
               <p className="text-[13px] text-on-surface-variant mt-1">
@@ -272,7 +272,7 @@ export const SettingsView: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-md pt-space-xs">
               <div className="relative bg-surface-container-lowest rounded-xl p-space-md flex flex-col gap-space-sm border border-primary/40 shadow-sm">
-                <div className="h-28 rounded-lg bg-surface flex flex-col justify-between p-space-sm overflow-hidden border border-[#30323D]/50">
+                <div className="h-28 rounded-lg bg-surface flex flex-col justify-between p-space-sm overflow-hidden border border-[#E1E5DF]/50">
                   <div className="flex items-center justify-between">
                     <span className="w-12 h-2 rounded bg-surface-container-high" />
                     <span className="w-3 h-3 rounded bg-primary" />
@@ -300,7 +300,7 @@ export const SettingsView: React.FC = () => {
       {/* TAB 3: ACCOUNT */}
       {activeTab === "account" && (
         <section className="flex flex-col gap-space-lg">
-          <div className="bg-surface-container-low rounded-xl p-space-lg flex flex-col gap-space-md border border-[#30323D]/50 shadow-sm">
+          <div className="bg-surface-container-low rounded-xl p-space-lg flex flex-col gap-space-md border border-[#E1E5DF]/50 shadow-sm">
             <div>
               <h2 className="text-[16px] font-semibold text-on-surface">Account Management</h2>
               <p className="text-[13px] text-on-surface-variant mt-1">
@@ -308,7 +308,7 @@ export const SettingsView: React.FC = () => {
               </p>
             </div>
 
-            <div className="pt-space-md border-t border-[#30323D]/40 flex items-center justify-between">
+            <div className="pt-space-md border-t border-[#E1E5DF]/40 flex items-center justify-between">
               <div>
                 <span className="text-[14px] font-semibold text-on-surface block">
                   Sign out of all sessions

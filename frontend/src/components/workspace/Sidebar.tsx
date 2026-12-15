@@ -82,7 +82,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       <aside
-        className={`fixed left-0 top-0 h-full w-[250px] bg-surface-container-low flex flex-col justify-between p-space-md z-50 border-r border-[#30323D]/40 transition-transform duration-200 ${
+        className={`fixed left-0 top-0 h-full w-[250px] bg-surface-container-low flex flex-col justify-between p-space-md z-50 border-r border-[#E1E5DF]/40 transition-transform duration-200 ${
           isOpenMobile ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
       >
@@ -121,7 +121,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               type="button"
               onClick={() => setShowWorkspaceMenu(!showWorkspaceMenu)}
               aria-expanded={showWorkspaceMenu}
-              className="w-full flex items-center justify-between px-space-sm py-space-xs rounded-lg bg-surface-container hover:bg-surface-container-high transition-colors text-left group border border-[#30323D]/50"
+              className="w-full flex items-center justify-between px-space-sm py-space-xs rounded-lg bg-surface-container hover:bg-surface-container-high transition-colors text-left group border border-[#E1E5DF]/50"
             >
               <div className="flex items-center gap-space-xs min-w-0">
                 <div className="w-2 h-2 rounded-full bg-secondary shrink-0" />
@@ -135,7 +135,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
 
             {showWorkspaceMenu && (
-              <div className="absolute left-0 right-0 mt-1.5 bg-surface-container-high border border-[#30323D] rounded-xl p-1.5 shadow-xl z-50 flex flex-col gap-1">
+              <div className="absolute left-0 right-0 mt-1.5 bg-surface-container-high border border-[#E1E5DF] rounded-xl p-1.5 shadow-xl z-50 flex flex-col gap-1">
                 <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-outline">
                   Active Workspace
                 </div>
@@ -223,7 +223,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </nav>
 
           {/* Persistent Conversation History */}
-          <div className="flex flex-col min-h-0 flex-1 pt-2 border-t border-[#30323D]/40">
+          <div className="flex flex-col min-h-0 flex-1 pt-2 border-t border-[#E1E5DF]/40">
             <div className="px-2 pb-1.5 flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-outline">
                 Recent Chats
@@ -363,7 +363,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* User Profile & Logout Area */}
-        <div className="pt-space-md border-t border-[#30323D]/50 relative shrink-0">
+        <div className="pt-space-md border-t border-[#E1E5DF]/50 relative shrink-0">
           <button
             type="button"
             onClick={() => setShowUserMenu(!showUserMenu)}
@@ -389,7 +389,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
 
           {showUserMenu && (
-            <div className="absolute bottom-16 left-0 right-0 bg-surface-container-high border border-[#30323D] rounded-xl p-1.5 shadow-2xl flex flex-col gap-1 z-50">
+            <div className="absolute bottom-16 left-0 right-0 bg-surface-container-high border border-[#E1E5DF] rounded-xl p-1.5 shadow-2xl flex flex-col gap-1 z-50">
               <button
                 type="button"
                 onClick={() => {
@@ -401,7 +401,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <span className="material-symbols-outlined text-[16px]">manage_accounts</span>
                 <span>Account Settings</span>
               </button>
-              <div className="h-[1px] bg-[#30323D] my-0.5" />
+              <div className="h-[1px] bg-[#E1E5DF] my-0.5" />
               <button
                 type="button"
                 onClick={() => {

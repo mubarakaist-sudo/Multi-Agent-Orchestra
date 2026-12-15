@@ -174,7 +174,7 @@ export const ConversationsView: React.FC<ConversationsViewProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search conversations..."
-              className="w-full h-9 pl-9 pr-4 bg-surface-container-lowest text-on-surface placeholder:text-outline text-[13px] rounded-lg border border-[#30323D]/50 focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
+              className="w-full h-9 pl-9 pr-4 bg-surface-container-lowest text-on-surface placeholder:text-outline text-[13px] rounded-lg border border-[#E1E5DF]/50 focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
             />
           </div>
           <button
@@ -193,7 +193,7 @@ export const ConversationsView: React.FC<ConversationsViewProps> = ({
         {/* Left List Column */}
         <div className="lg:col-span-5 flex flex-col gap-space-sm">
           {filteredConversations.length === 0 ? (
-            <div className="p-8 text-center bg-surface-container-low border border-[#30323D]/40 rounded-xl text-on-surface-variant text-[14px]">
+            <div className="p-8 text-center bg-surface-container-low border border-[#E1E5DF]/40 rounded-xl text-on-surface-variant text-[14px]">
               No conversations found. Submit a task in the Workspace or click New Chat.
             </div>
           ) : (
@@ -204,7 +204,7 @@ export const ConversationsView: React.FC<ConversationsViewProps> = ({
                 className={`group relative p-space-md rounded-xl transition-colors cursor-pointer border shadow-sm ${
                   selectedId === conv.id
                     ? "bg-surface-container border-primary/40 shadow-md"
-                    : "bg-surface-container-low border-[#30323D]/50 hover:bg-surface-container"
+                    : "bg-surface-container-low border-[#E1E5DF]/50 hover:bg-surface-container"
                 }`}
               >
                 <div className="flex items-start justify-between gap-space-sm mb-1">
@@ -242,7 +242,7 @@ export const ConversationsView: React.FC<ConversationsViewProps> = ({
 
         {/* Right Active Conversation Thread */}
         <aside className="lg:col-span-7 flex flex-col gap-space-md lg:sticky lg:top-20">
-          <div className="p-space-lg rounded-xl bg-surface-container-low border border-[#30323D]/50 shadow-sm flex flex-col gap-space-md">
+          <div className="p-space-lg rounded-xl bg-surface-container-low border border-[#E1E5DF]/50 shadow-sm flex flex-col gap-space-md">
             <div className="flex items-start justify-between gap-space-sm">
               <div className="flex flex-col gap-1 min-w-0">
                 <span className="text-[11px] uppercase text-primary font-semibold tracking-wider">
@@ -252,7 +252,7 @@ export const ConversationsView: React.FC<ConversationsViewProps> = ({
                   {selectedConv ? selectedConv.title : "No conversation selected"}
                 </h2>
               </div>
-              <span className="text-secondary flex items-center gap-1 font-mono text-[11px] bg-surface-container-lowest px-2.5 py-1 rounded-full border border-[#30323D]/40 shrink-0">
+              <span className="text-secondary flex items-center gap-1 font-mono text-[11px] bg-surface-container-lowest px-2.5 py-1 rounded-full border border-[#E1E5DF]/40 shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-secondary" />
                 Synced
               </span>
@@ -276,8 +276,8 @@ export const ConversationsView: React.FC<ConversationsViewProps> = ({
                     key={m.id}
                     className={`flex flex-col gap-1 p-space-md rounded-xl border ${
                       m.role === "user"
-                        ? "bg-surface-container border-[#30323D]/40 ml-4"
-                        : "bg-surface-container-highest border-[#30323D]/60 mr-4"
+                        ? "bg-surface-container border-[#E1E5DF]/40 ml-4"
+                        : "bg-surface-container-highest border-[#E1E5DF]/60 mr-4"
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -320,7 +320,7 @@ export const ConversationsView: React.FC<ConversationsViewProps> = ({
             )}
 
             {/* Follow-up Input */}
-            <div className="flex items-center gap-2 pt-2 border-t border-[#30323D]/40">
+            <div className="flex items-center gap-2 pt-2 border-t border-[#E1E5DF]/40">
               <input
                 type="text"
                 value={replyText}
@@ -330,7 +330,7 @@ export const ConversationsView: React.FC<ConversationsViewProps> = ({
                 }}
                 disabled={!selectedConv || sending}
                 placeholder="Ask a follow-up question in this conversation..."
-                className="flex-1 bg-surface-container-lowest text-on-surface text-[13px] px-3 py-2.5 rounded-lg border border-[#30323D]/50 outline-none focus:border-primary transition-colors disabled:opacity-50"
+                className="flex-1 bg-surface-container-lowest text-on-surface text-[13px] px-3 py-2.5 rounded-lg border border-[#E1E5DF]/50 outline-none focus:border-primary transition-colors disabled:opacity-50"
               />
               <button
                 type="button"

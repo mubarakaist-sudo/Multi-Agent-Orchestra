@@ -16,7 +16,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   const userInitial = user?.email ? user.email.charAt(0).toUpperCase() : "U";
 
   return (
-    <header className="fixed top-0 left-0 md:left-[250px] right-0 h-14 bg-background/80 backdrop-blur-xl z-30 flex items-center justify-between px-4 md:px-space-xl border-b border-[#30323D]/30 shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
+    <header className="fixed top-0 left-0 md:left-[250px] right-0 h-14 bg-background/80 backdrop-blur-xl z-30 flex items-center justify-between px-4 md:px-space-xl border-b border-[#E1E5DF]/30 shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
       {/* Left: Mobile Menu + Breadcrumb */}
       <div className="flex items-center gap-space-xs text-on-surface-variant text-[13px]">
         <button
@@ -41,11 +41,11 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           type="button"
           onClick={onOpenSearch}
           aria-label="Search tasks and conversations (Ctrl+K)"
-          className="flex items-center gap-space-xs px-space-sm py-1.5 bg-surface-container-low border border-[#30323D]/40 rounded-lg text-on-surface-variant cursor-pointer hover:bg-surface-container hover:text-on-surface transition-colors"
+          className="flex items-center gap-space-xs px-space-sm py-1.5 bg-surface-container-low border border-[#E1E5DF]/40 rounded-lg text-on-surface-variant cursor-pointer hover:bg-surface-container hover:text-on-surface transition-colors"
         >
           <span className="material-symbols-outlined text-[16px]">search</span>
           <span className="text-[12px] font-medium hidden sm:inline">Search...</span>
-          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface-container border border-[#30323D]/60 text-on-surface-variant ml-space-xs hidden sm:inline">
+          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface-container border border-[#E1E5DF]/60 text-on-surface-variant ml-space-xs hidden sm:inline">
             ⌘K
           </span>
         </button>

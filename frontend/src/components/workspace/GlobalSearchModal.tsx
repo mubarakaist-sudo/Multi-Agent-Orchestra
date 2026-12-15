@@ -66,11 +66,11 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl bg-surface-container border border-[#30323D] rounded-2xl shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-xl bg-surface-container border border-[#E1E5DF] rounded-2xl shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input Header */}
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-[#30323D]/60">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-[#E1E5DF]/60">
           <span className="material-symbols-outlined text-[20px] text-primary">search</span>
           <input
             ref={inputRef}
@@ -83,7 +83,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-2 py-0.5 rounded bg-surface-container-lowest border border-[#30323D] text-[11px] font-mono text-on-surface-variant hover:text-on-surface"
+            className="px-2 py-0.5 rounded bg-surface-container-lowest border border-[#E1E5DF] text-[11px] font-mono text-on-surface-variant hover:text-on-surface"
           >
             ESC
           </button>

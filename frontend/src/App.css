@@ -1,23 +1,23 @@
-/* Multi-Agent Orchestra Canonical Design Tokens */
+/* Multi-Agent Orchestra Canonical Design Tokens (Soft Light / Warm Neutral) */
 :root {
-  --bg-color: #101116;
-  --surface: #191B23;
-  --surface-low: #1a1b20;
-  --surface-container: #1e1f25;
-  --surface-high: #292a2f;
-  --surface-highest: #34343a;
-  --border: #30323D;
-  --text-primary: #F4F4F5;
-  --text-secondary: #A1A1AA;
-  --text-muted: #71717A;
-  --primary: #7969EF;
-  --primary-hover: #6958E0;
-  --primary-container: #8e7fff;
+  --bg-color: #F4F5F2;
+  --surface: #FFFFFF;
+  --surface-low: #FAFBF8;
+  --surface-container: #FFFFFF;
+  --surface-high: #F0F2ED;
+  --surface-highest: #E1E5DF;
+  --border: #E1E5DF;
+  --text-primary: #252B29;
+  --text-secondary: #68716D;
+  --text-muted: #929A95;
+  --primary: #547B70;
+  --primary-hover: #42665C;
+  --primary-container: #547B70;
   --on-primary: #FFFFFF;
-  --success: #27B47E;
-  --warning: #E5A84B;
-  --error: #D97777;
-  --info: #6B9FE8;
+  --success: #43866B;
+  --warning: #B98743;
+  --error: #C65D5D;
+  --info: #547B70;
 }
 
 * {
@@ -54,9 +54,9 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--surface-highest);
+  background: #D2D7D0;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #474554;
+  background: #B8C0B6;
 }

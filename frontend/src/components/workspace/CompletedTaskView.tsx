@@ -83,7 +83,7 @@ export const CompletedTaskView: React.FC<CompletedTaskViewProps> = ({
   return (
     <div className="flex flex-col w-full pb-space-2xl">
       {/* Sub-Header */}
-      <div className="w-full bg-surface-container-lowest/60 backdrop-blur-md px-space-xl py-space-md border-b border-[#30323D]/40">
+      <div className="w-full bg-surface-container-lowest/60 backdrop-blur-md px-space-xl py-space-md border-b border-[#E1E5DF]/40">
         <div className="max-w-[860px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-space-md">
           <div className="flex flex-col gap-1 min-w-0">
             <div className="flex items-center gap-space-xs text-on-surface-variant text-[12px]">
@@ -123,7 +123,7 @@ export const CompletedTaskView: React.FC<CompletedTaskViewProps> = ({
             <button
               type="button"
               onClick={handleCopy}
-              className="flex items-center gap-1.5 px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-[12px] font-medium transition-all border border-[#30323D]/50 shadow-sm"
+              className="flex items-center gap-1.5 px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-[12px] font-medium transition-all border border-[#E1E5DF]/50 shadow-sm"
             >
               <span className="material-symbols-outlined text-[16px] text-on-surface-variant">
                 {copied ? "done" : "content_copy"}
@@ -159,8 +159,8 @@ export const CompletedTaskView: React.FC<CompletedTaskViewProps> = ({
                     key={msg.id}
                     className={`rounded-xl px-space-lg py-space-md border text-[14px] leading-relaxed whitespace-pre-wrap ${
                       msg.role === "user"
-                        ? "bg-surface-container-low border-[#30323D]/50 text-on-surface-variant"
-                        : "bg-surface-container/60 border-[#30323D]/60 text-on-surface"
+                        ? "bg-surface-container-low border-[#E1E5DF]/50 text-on-surface-variant"
+                        : "bg-surface-container/60 border-[#E1E5DF]/60 text-on-surface"
                     }`}
                   >
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-outline mb-1">
@@ -174,7 +174,7 @@ export const CompletedTaskView: React.FC<CompletedTaskViewProps> = ({
           )}
 
           {/* Initial Request Accordion */}
-          <div className="bg-surface-container-low rounded-xl overflow-hidden border border-[#30323D]/50 shadow-sm transition-all">
+          <div className="bg-surface-container-low rounded-xl overflow-hidden border border-[#E1E5DF]/50 shadow-sm transition-all">
             <div
               onClick={() => setShowPrompt(!showPrompt)}
               className="flex items-center justify-between px-space-lg py-space-sm cursor-pointer select-none bg-surface-container/40 hover:bg-surface-container transition-colors"
@@ -193,16 +193,16 @@ export const CompletedTaskView: React.FC<CompletedTaskViewProps> = ({
             </div>
 
             {showPrompt && (
-              <div className="p-space-lg bg-surface-container-low text-on-surface-variant text-[14px] leading-relaxed border-t border-[#30323D]/40">
+              <div className="p-space-lg bg-surface-container-low text-on-surface-variant text-[14px] leading-relaxed border-t border-[#E1E5DF]/40">
                 “{task.goal}”
               </div>
             )}
           </div>
 
           {/* Synthesized Report Card */}
-          <article className="bg-surface-container rounded-xl p-space-lg md:p-space-2xl border border-[#30323D] shadow-md flex flex-col gap-space-xl">
+          <article className="bg-surface-container rounded-xl p-space-lg md:p-space-2xl border border-[#E1E5DF] shadow-md flex flex-col gap-space-xl">
             {/* Report Header */}
-            <div className="flex items-center justify-between pb-space-md bg-surface-container-high/30 -mx-space-lg -mt-space-lg md:-mx-space-2xl md:-mt-space-2xl px-space-lg md:px-space-2xl pt-space-lg rounded-t-xl border-b border-[#30323D]/40">
+            <div className="flex items-center justify-between pb-space-md bg-surface-container-high/30 -mx-space-lg -mt-space-lg md:-mx-space-2xl md:-mt-space-2xl px-space-lg md:px-space-2xl pt-space-lg rounded-t-xl border-b border-[#E1E5DF]/40">
               <div className="flex items-center gap-space-xs">
                 <div className="w-6 h-6 rounded-md bg-secondary/15 flex items-center justify-center text-secondary">
                   <span className="material-symbols-outlined text-[16px] filled">task_alt</span>
@@ -211,7 +211,7 @@ export const CompletedTaskView: React.FC<CompletedTaskViewProps> = ({
                   Synthesized Report
                 </span>
               </div>
-              <span className="text-[11px] px-2.5 py-1 rounded bg-surface-container text-on-surface-variant border border-[#30323D]/60 font-medium">
+              <span className="text-[11px] px-2.5 py-1 rounded bg-surface-container text-on-surface-variant border border-[#E1E5DF]/60 font-medium">
                 Verified by Orchestra
               </span>
             </div>
@@ -225,7 +225,7 @@ export const CompletedTaskView: React.FC<CompletedTaskViewProps> = ({
           {/* Continue Chat / Follow-up Prompt Box */}
           <form
             onSubmit={handleSendFollowUp}
-            className="bg-surface-container rounded-xl p-space-md border border-[#30323D] shadow-md flex flex-col gap-space-sm focus-within:border-primary/70 transition-colors"
+            className="bg-surface-container rounded-xl p-space-md border border-[#E1E5DF] shadow-md flex flex-col gap-space-sm focus-within:border-primary/70 transition-colors"
           >
             {submitError && (
               <div className="px-space-md py-space-xs rounded-lg bg-error/10 border border-error/30 text-error text-[13px] flex items-center gap-2">
@@ -244,7 +244,7 @@ export const CompletedTaskView: React.FC<CompletedTaskViewProps> = ({
               className="w-full bg-transparent text-on-surface placeholder:text-outline text-[14px] leading-relaxed resize-none focus:outline-none px-space-xs py-space-xs"
             />
 
-            <div className="flex items-center justify-between pt-space-xs border-t border-[#30323D]/40">
+            <div className="flex items-center justify-between pt-space-xs border-t border-[#E1E5DF]/40">
               <span className="text-[12px] text-on-surface-variant">
                 Press <kbd className="px-1.5 py-0.5 rounded bg-surface-container-high text-[11px]">Enter</kbd> to send, <kbd className="px-1.5 py-0.5 rounded bg-surface-container-high text-[11px]">Shift + Enter</kbd> for new line
               </span>

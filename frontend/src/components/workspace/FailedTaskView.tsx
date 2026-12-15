@@ -53,7 +53,7 @@ export const FailedTaskView: React.FC<FailedTaskViewProps> = ({
           <span className="text-outline-variant">/</span>
           <span className="text-on-surface font-semibold">Failed Run</span>
           <span className="text-outline-variant">/</span>
-          <span className="font-mono text-[11px] text-on-surface-variant bg-surface-container-high px-2 py-0.5 rounded border border-[#30323D]">
+          <span className="font-mono text-[11px] text-on-surface-variant bg-surface-container-high px-2 py-0.5 rounded border border-[#E1E5DF]">
             {task.task_id.slice(-8).toUpperCase()}
           </span>
         </nav>
@@ -81,7 +81,7 @@ export const FailedTaskView: React.FC<FailedTaskViewProps> = ({
       </div>
 
       {/* Context Card: Original User Prompt */}
-      <div className="bg-surface-container-low rounded-xl p-space-md relative overflow-hidden border border-[#30323D]/50 shadow-sm">
+      <div className="bg-surface-container-low rounded-xl p-space-md relative overflow-hidden border border-[#E1E5DF]/50 shadow-sm">
         <div className="flex items-start justify-between gap-space-md">
           <div className="space-y-1">
             <div className="flex items-center gap-space-xs text-on-surface-variant text-[11px] font-semibold uppercase tracking-wider">
@@ -95,7 +95,7 @@ export const FailedTaskView: React.FC<FailedTaskViewProps> = ({
           <button
             type="button"
             onClick={handleCopyPrompt}
-            className="shrink-0 flex items-center gap-1.5 px-space-sm py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface text-[12px] font-medium transition-all border border-[#30323D]/60 shadow-sm"
+            className="shrink-0 flex items-center gap-1.5 px-space-sm py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface text-[12px] font-medium transition-all border border-[#E1E5DF]/60 shadow-sm"
           >
             <span className="material-symbols-outlined text-[16px]">
               {copied ? "check" : "content_copy"}
@@ -106,8 +106,8 @@ export const FailedTaskView: React.FC<FailedTaskViewProps> = ({
       </div>
 
       {/* Main Error Banner & Actions */}
-      <div className="bg-surface-container rounded-xl p-space-lg space-y-space-lg border border-[#30323D] shadow-md">
-        <div className="flex flex-col sm:flex-row items-start gap-space-md bg-surface-container-high p-space-md rounded-lg border border-[#30323D]/60">
+      <div className="bg-surface-container rounded-xl p-space-lg space-y-space-lg border border-[#E1E5DF] shadow-md">
+        <div className="flex flex-col sm:flex-row items-start gap-space-md bg-surface-container-high p-space-md rounded-lg border border-[#E1E5DF]/60">
           <div className="w-10 h-10 rounded-lg bg-error-container/40 flex items-center justify-center text-error shrink-0">
             <span className="material-symbols-outlined text-[24px]">flag</span>
           </div>
@@ -145,7 +145,7 @@ export const FailedTaskView: React.FC<FailedTaskViewProps> = ({
           <button
             type="button"
             onClick={onNewTask}
-            className="flex items-center gap-2 px-space-lg py-2.5 bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-[14px] font-medium rounded-lg border border-[#30323D] transition-colors"
+            className="flex items-center gap-2 px-space-lg py-2.5 bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-[14px] font-medium rounded-lg border border-[#E1E5DF] transition-colors"
           >
             <span className="material-symbols-outlined text-[18px]">add</span>
             <span>New Task</span>
