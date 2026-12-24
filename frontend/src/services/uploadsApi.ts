@@ -17,8 +17,14 @@ export interface UploadRecord {
 }
 
 export const ACCEPTED_FILE_TYPES = ".pdf,.docx,.xlsx,.xlsm,.csv,.txt,.md,.json";
+export const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024; // 4 MB (matches backend & Vercel 4.5 MB limit)
 
 export async function uploadFile(file: File): Promise<UploadRecord> {
+  if (file.size > MAX_FILE_SIZE_BYTES) {
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+    throw new Error(`File "${file.name}" is ${sizeMb} MB. Maximum allowed size is 4 MB.`);
+  }
+
   const headers = await getAuthHeaders();
   const formData = new FormData();
   formData.append("file", file);
