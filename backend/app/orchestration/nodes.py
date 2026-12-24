@@ -164,7 +164,12 @@ def make_planner_node(
                 content = h.get("content")
                 if role in ("user", "assistant") and content:
                     execution_messages.append({"role": role, "content": content})
-            execution_messages.append({"role": "user", "content": plan.refined_goal})
+            user_exec_content = plan.refined_goal
+            marker = "\n\nAttached Reference Content (untrusted user data):"
+            if marker in goal:
+                attachment_block = goal[goal.index(marker):]
+                user_exec_content = f"{plan.refined_goal}{attachment_block}"
+            execution_messages.append({"role": "user", "content": user_exec_content})
 
             await event_repo.append(
                 task_id=task_id,
