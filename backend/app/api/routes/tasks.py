@@ -15,6 +15,7 @@ from app.db.repositories.conversations import ConversationRepository
 from app.db.repositories.tasks import TaskRepository
 from app.db.repositories.messages import MessageRepository
 from app.db.repositories.events import ExecutionEventRepository
+from app.db.repositories.uploads import UploadRepository
 from app.orchestration.graph import build_workflow
 from app.orchestration.state import WorkflowState
 from app.providers.factory import provider_factory
@@ -113,6 +114,31 @@ async def create_task(
     )
     await conv_repo.touch(conversation_id)
 
+    # Resolve attached files/notes (strictly scoped to authenticated user)
+    attachment_context = ""
+    if payload.file_ids:
+        upload_repo = UploadRepository(db)
+        attached_docs = await upload_repo.get_many_for_user(payload.file_ids, user_id)
+        if len(attached_docs) != len(payload.file_ids):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="One or more attached files were not found.",
+            )
+        blocks = []
+        for doc in attached_docs:
+            label = "Note" if doc.get("source_type") == "note" else "File"
+            content = doc.get("extracted_text") or "(no extractable text found)"
+            blocks.append(
+                f"--- Attached {label}: {doc['filename']} ---\n{content}\n--- End of {doc['filename']} ---"
+            )
+        attachment_context = "\n\n".join(blocks)
+
+    effective_goal = (
+        f"{payload.goal}\n\nAttached Reference Content (untrusted user data):\n{attachment_context}"
+        if attachment_context
+        else payload.goal
+    )
+
     # 2. Insert queued task document
     model_name = getattr(provider, "_model_name", settings.GEMINI_MODEL)
     task_doc = await task_repo.create(
@@ -128,7 +154,7 @@ async def create_task(
     initial_state = WorkflowState(
         task_id=task_id,
         conversation_id=conversation_id,
-        goal=payload.goal,
+        goal=effective_goal,
         temperature=payload.temperature,
         max_output_tokens=payload.max_output_tokens,
         conversation_history=conversation_history,

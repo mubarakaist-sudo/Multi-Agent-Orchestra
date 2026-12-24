@@ -61,6 +61,11 @@ class TaskCreate(BaseModel):
         default=None,
         description="Optional existing 24-hex ObjectId for continuing a conversation",
     )
+    file_ids: list[str] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Optional list of owned upload ObjectIds attached to this task",
+    )
     temperature: float = Field(
         default=0.7,
         ge=0.0,

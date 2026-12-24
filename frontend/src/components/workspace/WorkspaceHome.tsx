@@ -1,5 +1,12 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { submitTask, fetchRecentTasks, TaskRecord } from "../../services/tasksApi";
+import {
+  ACCEPTED_FILE_TYPES,
+  UploadRecord,
+  createNote,
+  deleteUpload,
+  uploadFile,
+} from "../../services/uploadsApi";
 
 interface WorkspaceHomeProps {
   onTaskDispatched: (task: TaskRecord) => void;
@@ -18,18 +25,70 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [recentTasks, setRecentTasks] = useState<TaskRecord[]>([]);
+  const [attachments, setAttachments] = useState<UploadRecord[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const [noteModalOpen, setNoteModalOpen] = useState(false);
+  const [noteTitle, setNoteTitle] = useState("");
+  const [noteContent, setNoteContent] = useState("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     fetchRecentTasks(5).then(setRecentTasks);
   }, []);
 
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length) return;
+    setAttachMenuOpen(false);
+    setUploading(true);
+    setError(null);
+    try {
+      const uploaded: UploadRecord[] = [];
+      for (const file of files) {
+        const rec = await uploadFile(file);
+        uploaded.push(rec);
+      }
+      setAttachments((prev) => [...prev, ...uploaded]);
+    } catch (err: any) {
+      setError(err?.message || "Failed to upload file.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSaveNote = async () => {
+    if (!noteContent.trim() || uploading) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const rec = await createNote(noteTitle.trim() || "Quick note", noteContent.trim());
+      setAttachments((prev) => [...prev, rec]);
+      setNoteTitle("");
+      setNoteContent("");
+      setNoteModalOpen(false);
+    } catch (err: any) {
+      setError(err?.message || "Failed to save note.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleRemoveAttachment = async (id: string) => {
+    setAttachments((prev) => prev.filter((a) => a.id !== id));
+    deleteUpload(id).catch(() => {});
+  };
+
   const handleStartTask = async () => {
-    if (!prompt.trim() || submitting) return;
+    if (!prompt.trim() || submitting || uploading) return;
     setSubmitting(true);
     setError(null);
 
     try {
-      const task = await submitTask(prompt.trim(), activeConversationId ?? undefined);
+      const fileIds = attachments.map((a) => a.id);
+      const task = await submitTask(prompt.trim(), activeConversationId ?? undefined, fileIds);
+      setAttachments([]);
       onTaskDispatched(task);
     } catch (err: any) {
       setError(err.message || "Failed to start task. Please try again.");
@@ -88,6 +147,30 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
             className="w-full bg-transparent resize-none text-on-surface placeholder:text-outline font-normal text-[15px] outline-none leading-relaxed transition-colors selection:bg-primary-container selection:text-on-primary-container disabled:opacity-50"
           />
 
+          {attachments.length > 0 && (
+            <div className="flex flex-wrap gap-2 mt-2">
+              {attachments.map((att) => (
+                <div
+                  key={att.id}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container-highest border border-[#E1E5DF] text-[12px] text-on-surface"
+                >
+                  <span className="material-symbols-outlined text-[15px] text-primary">
+                    {att.source_type === "note" ? "sticky_note_2" : "description"}
+                  </span>
+                  <span className="max-w-[180px] truncate font-medium">{att.filename}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveAttachment(att.id)}
+                    className="text-outline hover:text-error transition-colors ml-0.5"
+                    title="Remove attachment"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">close</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
           {error && (
             <div className="text-[13px] text-error mt-2 flex items-center gap-1.5">
               <span className="material-symbols-outlined text-[16px]">error</span>
@@ -99,18 +182,105 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
           <div className="flex items-center justify-between pt-space-sm mt-space-xs border-t border-[#E1E5DF]/40">
             {/* Attachment Action */}
             <div className="relative">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={ACCEPTED_FILE_TYPES}
+                multiple
+                className="hidden"
+                onChange={handleFileChange}
+              />
               <button
                 type="button"
-                className="inline-flex items-center gap-space-2xs px-space-sm py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest transition-colors text-[13px] font-medium"
-                title="Attach files or notes"
+                disabled={uploading || submitting}
+                onClick={() => setAttachMenuOpen((prev) => !prev)}
+                className="inline-flex items-center gap-space-2xs px-space-sm py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest transition-colors text-[13px] font-medium disabled:opacity-50"
+                title="Attach PDF, Word, Excel, CSV, text files, or notes"
               >
-                <span className="material-symbols-outlined text-[18px]">attach_file</span>
-                <span>Attach files or notes</span>
-                <span className="text-[10px] text-outline bg-surface-container-lowest px-1.5 py-0.5 rounded ml-1 border border-[#E1E5DF]">
-                  Coming soon
+                <span className="material-symbols-outlined text-[18px]">
+                  {uploading ? "progress_activity" : "attach_file"}
                 </span>
+                <span>{uploading ? "Uploading..." : "Attach files or notes"}</span>
               </button>
+
+              {attachMenuOpen && (
+                <div className="absolute left-0 bottom-full mb-2 w-56 rounded-xl bg-surface-container border border-[#E1E5DF] shadow-lg py-1.5 z-30">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-left text-[13px] text-on-surface hover:bg-surface-container-highest transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[18px] text-primary">upload_file</span>
+                    <div>
+                      <div className="font-medium">Upload file</div>
+                      <div className="text-[11px] text-outline">PDF, DOCX, XLSX, CSV, TXT</div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAttachMenuOpen(false);
+                      setNoteModalOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-left text-[13px] text-on-surface hover:bg-surface-container-highest transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[18px] text-primary">sticky_note_2</span>
+                    <div>
+                      <div className="font-medium">Add quick note</div>
+                      <div className="text-[11px] text-outline">Paste text as context</div>
+                    </div>
+                  </button>
+                </div>
+              )}
             </div>
+
+            {noteModalOpen && (
+              <div className="fixed inset-0 bg-[#252B29]/30 backdrop-blur-[2px] flex items-center justify-center z-50 p-4">
+                <div className="w-full max-w-md bg-surface-container border border-[#E1E5DF] rounded-xl shadow-xl p-5 flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-[16px] font-semibold text-on-surface">Add quick note</h3>
+                    <button
+                      type="button"
+                      onClick={() => setNoteModalOpen(false)}
+                      className="text-outline hover:text-on-surface"
+                    >
+                      <span className="material-symbols-outlined text-[20px]">close</span>
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={noteTitle}
+                    onChange={(e) => setNoteTitle(e.target.value)}
+                    placeholder="Note title (optional)"
+                    className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-[#E1E5DF] text-[14px] text-on-surface outline-none focus:border-primary"
+                  />
+                  <textarea
+                    rows={5}
+                    value={noteContent}
+                    onChange={(e) => setNoteContent(e.target.value)}
+                    placeholder="Paste or type your note here..."
+                    className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-[#E1E5DF] text-[14px] text-on-surface outline-none focus:border-primary resize-none"
+                  />
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setNoteModalOpen(false)}
+                      className="px-3 py-1.5 rounded-lg text-[13px] text-on-surface-variant hover:bg-surface-container-high"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!noteContent.trim() || uploading}
+                      onClick={handleSaveNote}
+                      className="px-4 py-1.5 rounded-lg bg-primary text-on-primary text-[13px] font-medium hover:opacity-90 disabled:opacity-40"
+                    >
+                      {uploading ? "Saving..." : "Save note"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Submit & Keyboard Hint */}
             <div className="flex items-center gap-space-md">

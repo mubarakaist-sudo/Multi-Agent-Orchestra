@@ -70,7 +70,11 @@ export interface MessageRecord {
   created_at: string;
 }
 
-export async function submitTask(goal: string, conversationId?: string): Promise<TaskRecord> {
+export async function submitTask(
+  goal: string,
+  conversationId?: string,
+  fileIds?: string[]
+): Promise<TaskRecord> {
   const headers = await getAuthHeaders({ "Content-Type": "application/json" });
   const res = await fetch(`${BASE_URL}/api/v1/tasks`, {
     method: "POST",
@@ -79,6 +83,7 @@ export async function submitTask(goal: string, conversationId?: string): Promise
     body: JSON.stringify({
       goal: goal.trim(),
       conversation_id: conversationId || undefined,
+      file_ids: fileIds && fileIds.length > 0 ? fileIds : undefined,
     }),
   });
 

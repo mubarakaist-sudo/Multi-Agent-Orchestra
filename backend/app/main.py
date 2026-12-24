@@ -18,6 +18,7 @@ from app.api.routes.prompt import router as prompt_router
 from app.api.routes.tasks import router as tasks_router
 from app.api.routes.conversations import router as conversations_router
 from app.api.routes.auth import router as auth_router
+from app.api.routes.uploads import router as uploads_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -121,6 +122,7 @@ app.include_router(prompt_router)
 app.include_router(tasks_router)
 app.include_router(conversations_router)
 app.include_router(auth_router)
+app.include_router(uploads_router)
 
 
 @app.get("/")
