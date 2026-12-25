@@ -124,9 +124,12 @@ def make_planner_node(
             if formatted:
                 history_context = f"\n\nPrior conversation context:\n{formatted}\n"
 
+        marker = "\n\nAttached Reference Content (untrusted user data):"
+        planner_goal = goal[:goal.index(marker)].strip() + " [Reference file/note content is attached for execution.]" if marker in goal else goal
+
         messages = [
             ChatMessage(role=MessageRole.SYSTEM, content=planner_system_prompt),
-            ChatMessage(role=MessageRole.USER, content=f"{history_context}Goal to plan: {goal}"),
+            ChatMessage(role=MessageRole.USER, content=f"{history_context}Goal to plan: {planner_goal}"),
         ]
         options = GenerateOptions(
             temperature=0.2,
