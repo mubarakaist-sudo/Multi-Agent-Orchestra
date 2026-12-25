@@ -17,7 +17,7 @@ class ChatMessage(BaseModel):
     """Standardized chat message payload."""
 
     role: MessageRole
-    content: str = Field(..., min_length=1, max_length=10000, description="Message content")
+    content: str = Field(..., min_length=1, max_length=50000, description="Message content")
 
 
 class GenerateOptions(BaseModel):
