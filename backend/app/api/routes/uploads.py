@@ -175,3 +175,48 @@ async def delete_upload(
     if not deleted:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Upload not found.")
     return {"message": "Upload deleted successfully."}
+
+
+@router.post("/transcribe", summary="Transcribe Voice Audio via Gemini")
+async def transcribe_audio(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
+):
+    """Cross-browser voice-to-text transcription using Gemini multimodal audio."""
+    from google import genai
+    from google.genai import types
+    from app.core.config import settings
+
+    data = await file.read(MAX_FILE_SIZE_BYTES + 1)
+    if not data:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Audio file is empty.")
+    if len(data) > MAX_FILE_SIZE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Audio exceeds the 4 MB size limit.",
+        )
+
+    if not settings.GEMINI_API_KEY:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Voice transcription service is not configured.",
+        )
+
+    mime_type = (file.content_type or "audio/webm").split(";")[0].strip()
+    try:
+        client = genai.Client(api_key=settings.GEMINI_API_KEY)
+        response = client.models.generate_content(
+            model=settings.GEMINI_MODEL,
+            contents=[
+                "Transcribe the spoken words accurately. Return only the transcription text, nothing else.",
+                types.Part.from_bytes(data=data, mime_type=mime_type),
+            ],
+        )
+        text = (response.text or "").strip()
+        return {"text": text}
+    except Exception as exc:
+        logger.error("Audio transcription failed: %s", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Failed to transcribe audio. Please try again.",
+        )

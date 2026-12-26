@@ -71,3 +71,23 @@ export async function deleteUpload(uploadId: string): Promise<void> {
     throw new Error(err.detail || "Failed to delete attachment.");
   }
 }
+
+export async function transcribeAudio(blob: Blob, filename: string = "voice.webm"): Promise<string> {
+  const headers = await getAuthHeaders();
+  const formData = new FormData();
+  formData.append("file", blob, filename);
+
+  const res = await fetch(`${BASE_URL}/api/v1/uploads/transcribe`, {
+    method: "POST",
+    headers,
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Failed to transcribe audio." }));
+    throw new Error(err.detail || "Failed to transcribe audio.");
+  }
+
+  const data = await res.json();
+  return (data.text || "").trim();
+}

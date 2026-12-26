@@ -5,6 +5,7 @@ import {
   UploadRecord,
   createNote,
   deleteUpload,
+  transcribeAudio,
   uploadFile,
 } from "../../services/uploadsApi";
 
@@ -32,65 +33,83 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
   const [noteTitle, setNoteTitle] = useState("");
   const [noteContent, setNoteContent] = useState("");
   const [isListening, setIsListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const recognitionRef = useRef<any>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   useEffect(() => {
     fetchRecentTasks(5).then(setRecentTasks);
     return () => {
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        mediaRecorderRef.current.stop();
       }
     };
   }, []);
 
-  const handleToggleVoice = () => {
-    const SpeechRecognitionAPI =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+  const handleToggleVoice = async () => {
+    if (transcribing) return;
 
-    if (!SpeechRecognitionAPI) {
-      setError("Voice dictation is not supported in this browser. Please use Chrome, Edge, or Safari.");
+    if (isListening && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      setIsListening(false);
       return;
     }
 
-    if (isListening && recognitionRef.current) {
-      recognitionRef.current.stop();
-      setIsListening(false);
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setError("Microphone recording is not available in this browser.");
       return;
     }
 
     setError(null);
-    const recognition = new SpeechRecognitionAPI();
-    recognition.lang = "en-US";
-    recognition.continuous = true;
-    recognition.interimResults = false;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : MediaRecorder.isTypeSupported("audio/mp4")
+        ? "audio/mp4"
+        : "";
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      audioChunksRef.current = [];
 
-    recognition.onresult = (event: any) => {
-      let transcript = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        if (event.results[i].isFinal) {
-          transcript += event.results[i][0].transcript;
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) audioChunksRef.current.push(e.data);
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const type = recorder.mimeType || "audio/webm";
+        const ext = type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm";
+        const blob = new Blob(audioChunksRef.current, { type });
+        audioChunksRef.current = [];
+        if (blob.size === 0) return;
+
+        setTranscribing(true);
+        try {
+          const text = await transcribeAudio(blob, `voice.${ext}`);
+          if (text) {
+            setPrompt((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
+          } else {
+            setError("No speech detected. Please try speaking again.");
+          }
+        } catch (err: any) {
+          setError(err?.message || "Failed to transcribe audio.");
+        } finally {
+          setTranscribing(false);
         }
-      }
-      if (transcript.trim()) {
-        setPrompt((prev) => (prev.trim() ? `${prev.trim()} ${transcript.trim()}` : transcript.trim()));
-      }
-    };
+      };
 
-    recognition.onerror = (event: any) => {
-      if (event.error !== "aborted") {
-        setError(`Voice dictation error: ${event.error}.`);
-      }
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsListening(true);
+    } catch (err: any) {
+      setError(
+        err?.name === "NotAllowedError"
+          ? "Microphone permission denied. Please allow microphone access."
+          : "Could not access microphone."
+      );
       setIsListening(false);
-    };
-
-    recognition.onend = () => {
-      setIsListening(false);
-    };
-
-    recognitionRef.current = recognition;
-    recognition.start();
-    setIsListening(true);
+    }
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -343,10 +362,16 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
               <button
                 type="button"
                 id="voice-dictate-btn"
-                disabled={submitting}
+                disabled={submitting || transcribing}
                 onClick={handleToggleVoice}
-                title={isListening ? "Stop voice dictation" : "Dictate prompt with voice"}
-                aria-label={isListening ? "Stop voice dictation" : "Dictate prompt with voice"}
+                title={
+                  transcribing
+                    ? "Transcribing audio..."
+                    : isListening
+                    ? "Stop recording"
+                    : "Dictate prompt with voice"
+                }
+                aria-label={isListening ? "Stop recording" : "Dictate prompt with voice"}
                 className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border text-[12px] font-medium transition-all disabled:opacity-40 ${
                   isListening
                     ? "bg-error/10 border-error text-error animate-pulse"
@@ -354,9 +379,13 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
                 }`}
               >
                 <span className="material-symbols-outlined text-[18px]">
-                  {isListening ? "stop_circle" : "mic"}
+                  {transcribing ? "progress_activity" : isListening ? "stop_circle" : "mic"}
                 </span>
-                {isListening && <span>Listening...</span>}
+                {transcribing ? (
+                  <span>Transcribing...</span>
+                ) : isListening ? (
+                  <span>Listening...</span>
+                ) : null}
               </button>
 
               <button
