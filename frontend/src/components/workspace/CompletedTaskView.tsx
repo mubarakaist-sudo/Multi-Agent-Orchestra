@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   TaskRecord,
   MessageRecord,
   submitTask,
   fetchConversationMessages,
 } from "../../services/tasksApi";
+import { transcribeAudio } from "../../services/uploadsApi";
 
 interface CompletedTaskViewProps {
   task: TaskRecord;
@@ -25,6 +26,83 @@ export const CompletedTaskView: React.FC<CompletedTaskViewProps> = ({
   const [followUpPrompt, setFollowUpPrompt] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+
+  useEffect(() => {
+    return () => {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        mediaRecorderRef.current.stop();
+      }
+    };
+  }, []);
+
+  const handleToggleVoice = async () => {
+    if (transcribing) return;
+
+    if (isListening && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      setIsListening(false);
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setSubmitError("Microphone recording is not available in this browser.");
+      return;
+    }
+
+    setSubmitError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : MediaRecorder.isTypeSupported("audio/mp4")
+        ? "audio/mp4"
+        : "";
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      audioChunksRef.current = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) audioChunksRef.current.push(e.data);
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const type = recorder.mimeType || "audio/webm";
+        const ext = type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm";
+        const blob = new Blob(audioChunksRef.current, { type });
+        audioChunksRef.current = [];
+        if (blob.size === 0) return;
+
+        setTranscribing(true);
+        try {
+          const text = await transcribeAudio(blob, `voice.${ext}`);
+          if (text) {
+            setFollowUpPrompt((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
+          } else {
+            setSubmitError("No speech detected. Please try speaking again.");
+          }
+        } catch (err: any) {
+          setSubmitError(err?.message || "Failed to transcribe audio.");
+        } finally {
+          setTranscribing(false);
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsListening(true);
+    } catch (err: any) {
+      setSubmitError(
+        err?.name === "NotAllowedError"
+          ? "Microphone permission denied. Please allow microphone access."
+          : "Could not access microphone."
+      );
+      setIsListening(false);
+    }
+  };
 
   useEffect(() => {
     if (!task.conversation_id) {
@@ -249,16 +327,47 @@ export const CompletedTaskView: React.FC<CompletedTaskViewProps> = ({
                 Press <kbd className="px-1.5 py-0.5 rounded bg-surface-container-high text-[11px]">Enter</kbd> to send, <kbd className="px-1.5 py-0.5 rounded bg-surface-container-high text-[11px]">Shift + Enter</kbd> for new line
               </span>
 
-              <button
-                type="submit"
-                disabled={!followUpPrompt.trim() || submitting}
-                className="flex items-center gap-1.5 px-space-md py-2 rounded-lg bg-primary-container hover:bg-primary disabled:opacity-40 disabled:cursor-not-allowed text-on-primary-container hover:text-on-primary text-[13px] font-semibold transition-all shadow-sm"
-              >
-                <span>{submitting ? "Sending..." : "Send Follow-up"}</span>
-                <span className={`material-symbols-outlined text-[16px] ${submitting ? "auth-spin" : ""}`}>
-                  {submitting ? "sync" : "arrow_upward"}
-                </span>
-              </button>
+              <div className="flex items-center gap-space-sm">
+                <button
+                  type="button"
+                  id="followup-voice-dictate-btn"
+                  disabled={submitting || transcribing}
+                  onClick={handleToggleVoice}
+                  title={
+                    transcribing
+                      ? "Transcribing audio..."
+                      : isListening
+                      ? "Stop recording"
+                      : "Dictate follow-up with voice"
+                  }
+                  aria-label={isListening ? "Stop recording" : "Dictate follow-up with voice"}
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border text-[12px] font-medium transition-all disabled:opacity-40 ${
+                    isListening
+                      ? "bg-error/10 border-error text-error animate-pulse"
+                      : "bg-surface-container-lowest border-[#E1E5DF] text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest"
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[18px]">
+                    {transcribing ? "progress_activity" : isListening ? "stop_circle" : "mic"}
+                  </span>
+                  {transcribing ? (
+                    <span>Transcribing...</span>
+                  ) : isListening ? (
+                    <span>Listening...</span>
+                  ) : null}
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={!followUpPrompt.trim() || submitting || transcribing}
+                  className="flex items-center gap-1.5 px-space-md py-2 rounded-lg bg-primary-container hover:bg-primary disabled:opacity-40 disabled:cursor-not-allowed text-on-primary-container hover:text-on-primary text-[13px] font-semibold transition-all shadow-sm"
+                >
+                  <span>{submitting ? "Sending..." : "Send Follow-up"}</span>
+                  <span className={`material-symbols-outlined text-[16px] ${submitting ? "auth-spin" : ""}`}>
+                    {submitting ? "sync" : "arrow_upward"}
+                  </span>
+                </button>
+              </div>
             </div>
           </form>
         </div>
