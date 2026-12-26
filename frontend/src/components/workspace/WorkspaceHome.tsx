@@ -31,11 +31,67 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [noteTitle, setNoteTitle] = useState("");
   const [noteContent, setNoteContent] = useState("");
+  const [isListening, setIsListening] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const recognitionRef = useRef<any>(null);
 
   useEffect(() => {
     fetchRecentTasks(5).then(setRecentTasks);
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.stop();
+      }
+    };
   }, []);
+
+  const handleToggleVoice = () => {
+    const SpeechRecognitionAPI =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognitionAPI) {
+      setError("Voice dictation is not supported in this browser. Please use Chrome, Edge, or Safari.");
+      return;
+    }
+
+    if (isListening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+      return;
+    }
+
+    setError(null);
+    const recognition = new SpeechRecognitionAPI();
+    recognition.lang = "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = false;
+
+    recognition.onresult = (event: any) => {
+      let transcript = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        if (event.results[i].isFinal) {
+          transcript += event.results[i][0].transcript;
+        }
+      }
+      if (transcript.trim()) {
+        setPrompt((prev) => (prev.trim() ? `${prev.trim()} ${transcript.trim()}` : transcript.trim()));
+      }
+    };
+
+    recognition.onerror = (event: any) => {
+      if (event.error !== "aborted") {
+        setError(`Voice dictation error: ${event.error}.`);
+      }
+      setIsListening(false);
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognitionRef.current = recognition;
+    recognition.start();
+    setIsListening(true);
+  };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -282,18 +338,26 @@ export const WorkspaceHome: React.FC<WorkspaceHomeProps> = ({
               </div>
             )}
 
-            {/* Submit & Keyboard Hint */}
-            <div className="flex items-center gap-space-md">
-              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-outline select-none">
-                <kbd className="px-1.5 py-0.5 rounded bg-surface-container-lowest font-mono text-[10px] text-on-surface-variant border border-[#E1E5DF]">
-                  ⌘ / Ctrl
-                </kbd>
-                <span>+</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-surface-container-lowest font-mono text-[10px] text-on-surface-variant border border-[#E1E5DF]">
-                  Enter
-                </kbd>
-                <span className="ml-1">to dispatch</span>
-              </span>
+            {/* Submit & Voice Dictation */}
+            <div className="flex items-center gap-space-sm">
+              <button
+                type="button"
+                id="voice-dictate-btn"
+                disabled={submitting}
+                onClick={handleToggleVoice}
+                title={isListening ? "Stop voice dictation" : "Dictate prompt with voice"}
+                aria-label={isListening ? "Stop voice dictation" : "Dictate prompt with voice"}
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border text-[12px] font-medium transition-all disabled:opacity-40 ${
+                  isListening
+                    ? "bg-error/10 border-error text-error animate-pulse"
+                    : "bg-surface-container-lowest border-[#E1E5DF] text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">
+                  {isListening ? "stop_circle" : "mic"}
+                </span>
+                {isListening && <span>Listening...</span>}
+              </button>
 
               <button
                 type="button"
